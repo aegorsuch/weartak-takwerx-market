@@ -441,7 +441,7 @@ test("the full default WearOS catalog excludes Tracker and preserves approved pl
       const approved = config.repositories.find((entry) => entry.repo === repository);
       assert.ok(approved);
       if (request.hostname === "api.github.com") {
-        const name = approved.hostUpdate ? "WearTAK-1.apk" : `WearTAK-Plugin-${approved.name}-1.apk`;
+        const name = approved.hostUpdate ? "WearTAK-1.apk" : `WearTAK-Plugin-${approved.name.replaceAll(" ", "-")}-1.apk`;
         return new Response(JSON.stringify({
           draft: false,
           prerelease: false,
@@ -537,6 +537,47 @@ test("publishes the approved Falcon release for WearOS with audio requirements",
   assert.equal(entry.versionName, "5.8.4-p9+8d81170d");
   assert.equal(entry.minHostVersionCode, 5840776);
   assert.equal(entry.maxHostVersionCode, null);
+});
+
+test("publishes Nearby Drop with a p1012-only host range", async () => {
+  const config = JSON.parse(await readFile(
+    new URL("../approved-repositories.json", import.meta.url), "utf8",
+  ));
+  const nearby = config.repositories.find((entry) => entry.id === "nearby-drop");
+  assert.ok(nearby);
+  assert.equal(config.pendingRepositories.includes("aegorsuch/weartak-plugin-nearby-drop"), false);
+
+  const name = "WearTAK-Plugin-Nearby-Drop-5.9.0-p38.apk";
+  const asset = {
+    name,
+    size: 3,
+    browser_download_url: `https://github.com/aegorsuch/weartak-plugin-nearby-drop/releases/download/TAK.gov-Forge-CI-CD-Pipeline-Release/${name}`,
+  };
+  const options = {
+    fetchImpl: fetchForRelease([asset], { assetBytes: new Map([[name, Buffer.from("apk")]]) }),
+    inspect: async () => ({
+      packageName: "com.weartak.plugin.nearbydrop",
+      versionName: "5.9.0-p38+1821e52e",
+      versionCode: 5900038,
+      signerSha256: "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+    }),
+  };
+  const input = { schemaVersion: 1, repositories: [nearby] };
+  const [entry] = (await buildCatalog(input, options)).plugins;
+  assert.equal(entry.packageName, "com.weartak.plugin.nearbydrop");
+  assert.equal(entry.versionCode, 5900038);
+  assert.equal(entry.minHostVersionCode, 5901012);
+  assert.equal(entry.maxHostVersionCode, 5901012);
+
+  for (const [field, value, error] of [
+    ["packageName", "com.example.wrong", /package mismatch/],
+    ["signerSha256", "a".repeat(64), /signer mismatch/],
+  ]) {
+    await assert.rejects(buildCatalog(input, {
+      ...options,
+      inspect: async () => ({ ...await options.inspect(), [field]: value }),
+    }), error);
+  }
 });
 
 test("rejects cross-target approvals and host impersonation before making requests", async () => {
