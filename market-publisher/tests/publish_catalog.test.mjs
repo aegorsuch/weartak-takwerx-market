@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync, verify } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   fetchPreviousCatalog,
@@ -118,6 +119,48 @@ test("rejects releases signed by a certificate outside the approved profile", as
     ),
     /APK signer mismatch/,
   );
+});
+
+test("publishes Nearby Drop with a p1012-only host range", async () => {
+  const config = JSON.parse(await readFile(
+    new URL("../approved-repositories.json", import.meta.url),
+    "utf8",
+  ));
+  const nearby = config.repositories.find((entry) => entry.id === "nearby-drop");
+  assert.ok(nearby);
+  assert.equal(config.pendingRepositories.includes("aegorsuch/weartak-plugin-nearby-drop"), false);
+
+  const name = "WearTAK-Plugin-Nearby-Drop-5.9.0-p38.apk";
+  const asset = {
+    name,
+    size: 3,
+    browser_download_url: `https://github.com/aegorsuch/weartak-plugin-nearby-drop/releases/download/TAK.gov-Forge-CI-CD-Pipeline-Release/${name}`,
+  };
+  const options = {
+    fetchImpl: fetchForRelease([asset], { assetBytes: new Map([[name, Buffer.from("apk")]]) }),
+    inspect: async () => ({
+      packageName: "com.weartak.plugin.nearbydrop",
+      versionName: "5.9.0-p38+1821e52e",
+      versionCode: 5900038,
+      signerSha256: "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+    }),
+  };
+  const input = { schemaVersion: 1, repositories: [nearby] };
+  const [entry] = (await buildCatalog(input, options)).plugins;
+  assert.equal(entry.packageName, "com.weartak.plugin.nearbydrop");
+  assert.equal(entry.versionCode, 5900038);
+  assert.equal(entry.minHostVersionCode, 5901012);
+  assert.equal(entry.maxHostVersionCode, 5901012);
+
+  for (const [field, value, error] of [
+    ["packageName", "com.example.wrong", /package mismatch/],
+    ["signerSha256", "a".repeat(64), /signer mismatch/],
+  ]) {
+    await assert.rejects(buildCatalog(input, {
+      ...options,
+      inspect: async () => ({ ...await options.inspect(), [field]: value }),
+    }), error);
+  }
 });
 
 test("reuses unchanged approved release metadata without downloading APK again", async () => {
