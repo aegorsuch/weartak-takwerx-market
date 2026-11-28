@@ -5,7 +5,7 @@
       "owner": "aegorsuch",
       "repo": "weartak-wearos",
       "id": "weartak",
-      "name": "WearTAK",
+      "name": "WearTAK-WearOS",
       "description": "WearTAK application update.",
       "publisher": "WearTAK",
       "publisherType": "official",
@@ -122,6 +122,36 @@
     },
     {
       "owner": "aegorsuch",
+      "repo": "weartak-plugin-aster",
+      "id": "aster",
+      "name": "Aster",
+      "description": "WearTAK Aster evaluation plugin.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.aster",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "minHostVersionCode": 5840000,
+      "maxHostVersionCode": null,
+      "assetPattern": "^WearTAK-Plugin-Aster-.*\\.apk$"
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-dart",
+      "id": "dart",
+      "name": "Dart",
+      "description": "WearTAK Dart plugin.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.dart",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "minHostVersionCode": 5840000,
+      "maxHostVersionCode": null,
+      "assetPattern": "^WearTAK-Plugin-Dart-.*\\.apk$"
+    },
+    {
+      "owner": "aegorsuch",
       "repo": "weartak-plugin-ditto",
       "id": "ditto",
       "name": "Ditto",
@@ -140,7 +170,7 @@
       "repo": "weartak-plugin-falcon",
       "id": "falcon",
       "name": "Falcon",
-      "description": "WearTAK Falcon plugin.",
+      "description": "UAS acoustic detection, disabled by default; requires host-provided SDK v3 mono PCM16 audio at 44,100 Hz.",
       "publisher": "aegorsuch",
       "publisherType": "community",
       "hostUpdate": false,
@@ -167,6 +197,36 @@
     },
     {
       "owner": "aegorsuch",
+      "repo": "weartak-plugin-somewear",
+      "id": "somewear",
+      "name": "Somewear",
+      "description": "WearTAK Somewear integration plugin.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.somewearlabs",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "minHostVersionCode": 5840000,
+      "maxHostVersionCode": null,
+      "assetPattern": "^WearTAK-Plugin-Somewear-.*\\.apk$"
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-lattice",
+      "id": "lattice",
+      "name": "Lattice",
+      "description": "WearTAK Lattice plugin.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.lattice",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "minHostVersionCode": 5840000,
+      "maxHostVersionCode": null,
+      "assetPattern": "^WearTAK-Plugin-Lattice-.*\\.apk$"
+    },
+    {
+      "owner": "aegorsuch",
       "repo": "weartak-plugin-nearby-drop",
       "id": "nearby-drop",
       "name": "Nearby Drop",
@@ -182,9 +242,6 @@
     }
   ],
   "pendingRepositories": [
-    "aegorsuch/weartak-plugin-aster",
-    "aegorsuch/weartak-plugin-hail",
-    "aegorsuch/weartak-plugin-somewear",
-    "aegorsuch/weartak-plugin-lattice"
+    "aegorsuch/weartak-plugin-hail"
   ]
 }

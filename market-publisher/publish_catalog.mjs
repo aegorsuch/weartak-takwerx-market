@@ -16,9 +16,34 @@ const execFile = promisify(execFileCallback);
 export const MAX_APK_BYTES = 250 * 1024 * 1024;
 const MAX_CATALOG_BYTES = 512 * 1024;
 const MAX_PLUGINS = 200;
-const PUBLISHED_CATALOG_URL = "https://aegorsuch.github.io/weartak-wearos/catalog.json";
+const CATALOG_TARGETS = new Map([
+  ["wearos", {
+    productId: "weartak-wearos",
+    repository: "aegorsuch/weartak-wearos",
+    packageName: "com.aitech.weartak_civ",
+    configFile: "approved-repositories.json",
+    catalogUrl: "https://aegorsuch.github.io/weartak-wearos/catalog.json",
+    outputDirectory: "site",
+  }],
+  ["tracker", {
+    productId: "weartak-tracker",
+    repository: "aegorsuch/weartak-tracker",
+    packageName: "com.tak.weartak_tracker",
+    configFile: "approved-tracker-repositories.json",
+    catalogUrl: "https://aegorsuch.github.io/weartak-tracker/catalog.json",
+    outputDirectory: "tracker-site",
+  }],
+]);
+const PRODUCT_IDS = new Set([...CATALOG_TARGETS.values()].map((profile) => profile.productId));
+const EDITION_IDS = new Set(["civ", "mil"]);
 const PACKAGE_PATTERN = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+function catalogTarget(target) {
+  const profile = CATALOG_TARGETS.get(target);
+  if (!profile) throw new Error("Catalog target must be 'wearos', 'tracker', or 'shared'.");
+  return profile;
+}
 
 function requireHttps(rawUrl, label) {
   let url;
@@ -36,11 +61,16 @@ function requireHttps(rawUrl, label) {
 async function fetchHttps(fetchImpl, rawUrl, accept, { githubAssetRedirects = false } = {}) {
   let url = requireHttps(rawUrl, "Request URL");
   for (let redirectCount = 0; redirectCount <= 5; redirectCount += 1) {
+    const headers = {
+      Accept: accept,
+      "User-Agent": "WearTAK-Market-Catalog-Publisher",
+    };
+    if ((url.hostname === "api.github.com" || url.hostname === "github.com") &&
+        process.env.GITHUB_TOKEN) {
+      headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+    }
     const response = await fetchImpl(url, {
-      headers: {
-        Accept: accept,
-        "User-Agent": "WearTAK-Market-Catalog-Publisher",
-      },
+      headers,
       redirect: "manual",
     });
     if (!REDIRECT_STATUSES.has(response.status)) return response;
@@ -61,15 +91,33 @@ async function fetchHttps(fetchImpl, rawUrl, accept, { githubAssetRedirects = fa
   throw new Error("Release request exceeded redirect limit.");
 }
 
-async function getJson(fetchImpl, url) {
+async function getJson(fetchImpl, url, repository) {
   const response = await fetchHttps(fetchImpl, url, "application/vnd.github+json");
   if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`GitHub API request failed (HTTP ${response.status}).`);
+  if (!response.ok) {
+    const details = [];
+    for (const [header, maximum] of [
+      ["x-ratelimit-remaining", 1000000000],
+      ["x-ratelimit-reset", 9999999999],
+      ["retry-after", 86400],
+    ]) {
+      const value = response.headers.get(header);
+      if (value !== null && /^[0-9]{1,10}$/.test(value) && Number(value) <= maximum) {
+        details.push(`${header}=${value}`);
+      }
+    }
+    const requestId = response.headers.get("x-github-request-id");
+    if (requestId && /^[a-f0-9]{1,16}(?::[a-f0-9]{1,16}){3,5}$/i.test(requestId)) {
+      details.push(`x-github-request-id=${requestId}`);
+    }
+    const suffix = details.length ? `; ${details.join("; ")}` : "";
+    throw new Error(`GitHub release API request failed for '${repository}' (HTTP ${response.status}${suffix}).`);
+  }
   return response.json();
 }
 
-export async function fetchPreviousCatalog(fetchImpl, publicKeyBase64) {
-  const response = await fetchHttps(fetchImpl, PUBLISHED_CATALOG_URL, "application/json");
+export async function fetchPreviousCatalog(fetchImpl, publicKeyBase64, target = "wearos") {
+  const response = await fetchHttps(fetchImpl, catalogTarget(target).catalogUrl, "application/json");
   if (response.status === 404) return null;
   if (!response.ok) {
     throw new Error(`Previously published catalog request failed (HTTP ${response.status}).`);
@@ -190,7 +238,42 @@ async function inspectApk(apkBytes) {
   }
 }
 
-function validateSource(source) {
+function validBounds(range) {
+  return Number.isSafeInteger(range.minHostVersionCode) && range.minHostVersionCode > 0 &&
+    (range.maxHostVersionCode === null ||
+      (Number.isSafeInteger(range.maxHostVersionCode) &&
+        range.maxHostVersionCode >= range.minHostVersionCode));
+}
+
+function validateCompatibility(source, schemaVersion) {
+  if (schemaVersion === 1) {
+    if (!validBounds(source)) {
+      throw new Error(`Approved repository '${source.repo}' has invalid host-version bounds.`);
+    }
+    return;
+  }
+  const targets = source.targets;
+  if (!Array.isArray(targets) || targets.length === 0 ||
+      targets.some((item) => !item || typeof item !== "object" || Array.isArray(item) ||
+        Object.keys(item).length !== 4 ||
+        !Object.hasOwn(item, "productId") || !PRODUCT_IDS.has(item.productId) ||
+        !Object.hasOwn(item, "editionIds") || !Array.isArray(item.editionIds) ||
+        item.editionIds.length === 0 ||
+        item.editionIds.some((id) => !EDITION_IDS.has(id)) ||
+        new Set(item.editionIds).size !== item.editionIds.length ||
+        !Object.hasOwn(item, "minHostVersionCode") ||
+        !Object.hasOwn(item, "maxHostVersionCode") || !validBounds(item)) ||
+      new Set(targets.map((item) => item.productId)).size !== targets.length ||
+      ["minHostVersionCode", "maxHostVersionCode", "productIds", "editionIds", "hostVersionRanges"]
+        .some((field) => Object.hasOwn(source, field))) {
+    throw new Error(`Approved repository '${source.repo}' has invalid targets.`);
+  }
+}
+
+function validateSource(source, target, schemaVersion) {
+  if (!source || typeof source !== "object" || Array.isArray(source)) {
+    throw new Error("Approved repository entry is invalid.");
+  }
   const textLimits = {
     owner: 100,
     repo: 100,
@@ -211,27 +294,38 @@ function validateSource(source) {
       !/^[A-Za-z0-9_.-]+$/.test(source.repo)) {
     throw new Error("Approved repository name is invalid.");
   }
-  if (!Number.isSafeInteger(source.minHostVersionCode) || source.minHostVersionCode <= 0 ||
-      (source.maxHostVersionCode !== null &&
-        (!Number.isSafeInteger(source.maxHostVersionCode) ||
-          source.maxHostVersionCode < source.minHostVersionCode))) {
-    throw new Error(`Approved repository '${source.repo}' has invalid host-version bounds.`);
-  }
+  validateCompatibility(source, schemaVersion);
   if (!["official", "community"].includes(source.publisherType) ||
       typeof source.hostUpdate !== "boolean") {
     throw new Error(`Approved repository '${source.repo}' has invalid publisher policy.`);
   }
   if (source.hostUpdate) {
+    const hostTarget = target === "shared"
+      ? [...CATALOG_TARGETS.entries()].find(([, host]) =>
+        host.packageName === source.packageName &&
+        `${source.owner.toLowerCase()}/${source.repo.toLowerCase()}` === host.repository)?.[0]
+      : target;
+    const profile = hostTarget && catalogTarget(hostTarget);
     if (source.publisherType !== "official" ||
-        source.packageName !== "com.aitech.weartak_civ" ||
-        `${source.owner.toLowerCase()}/${source.repo.toLowerCase()}` !== "aegorsuch/weartak-wearos") {
-      throw new Error("Only the official WearTAK repository may publish host updates.");
+        !profile ||
+        source.packageName !== profile.packageName ||
+        `${source.owner.toLowerCase()}/${source.repo.toLowerCase()}` !== profile.repository ||
+        (schemaVersion === 2 &&
+          (source.targets.length !== 1 || source.targets[0].productId !== profile.productId))) {
+      throw new Error(`Only the official ${target} repository and package may publish host updates.`);
+    }
+    if (hostTarget === "tracker" && !/^[0-9a-f]{64}$/.test(source.expectedSignerSha256 || "")) {
+      throw new Error("Tracker host updates require an approved signer.");
     }
   } else if (source.publisherType !== "community" ||
       typeof source.packageName !== "string" ||
       !PACKAGE_PATTERN.test(source.packageName) ||
       !/^[0-9a-f]{64}$/.test(source.expectedSignerSha256 || "")) {
     throw new Error("Community entries require an approved package and signer.");
+  }
+  if (!source.hostUpdate &&
+      [...CATALOG_TARGETS.values()].some((host) => host.packageName === source.packageName)) {
+    throw new Error("Community repository cannot publish a WearTAK host package.");
   }
   if (typeof source.assetPattern !== "string" || source.assetPattern.length > 200) {
     throw new Error(`Approved repository '${source.repo}' has an invalid asset pattern.`);
@@ -259,7 +353,7 @@ function releaseFingerprint(release, assets) {
   return createHash("sha256").update(content).digest("hex");
 }
 
-function matchesApprovedSource(entry, source, fingerprint, eligibleAssets) {
+function matchesApprovedSource(entry, source, fingerprint, eligibleAssets, schemaVersion) {
   return entry &&
     entry.publisherReleaseFingerprint === fingerprint &&
     eligibleAssets.some((asset) => asset.browser_download_url === entry.apkUrl) &&
@@ -269,14 +363,16 @@ function matchesApprovedSource(entry, source, fingerprint, eligibleAssets) {
     entry.publisher === source.publisher &&
     entry.publisherType === source.publisherType &&
     entry.packageName === source.packageName &&
-    entry.minHostVersionCode === source.minHostVersionCode &&
-    entry.maxHostVersionCode === source.maxHostVersionCode &&
+    (schemaVersion === 1
+      ? entry.minHostVersionCode === source.minHostVersionCode &&
+        entry.maxHostVersionCode === source.maxHostVersionCode
+      : JSON.stringify(entry.targets) === JSON.stringify(source.targets)) &&
     entry.hostUpdate === source.hostUpdate &&
     (!source.expectedSignerSha256 ||
       entry.signerSha256 === source.expectedSignerSha256.toLowerCase());
 }
 
-async function inspectReleaseAssets(source, release, fetchImpl, inspect, previousEntry) {
+async function inspectReleaseAssets(source, release, fetchImpl, inspect, previousEntry, schemaVersion) {
   const assetPattern = new RegExp(source.assetPattern, "i");
   const assets = (release.assets || [])
     .filter((asset) => assetPattern.test(asset.name))
@@ -297,7 +393,7 @@ async function inspectReleaseAssets(source, release, fetchImpl, inspect, previou
     return null;
   }
   const fingerprint = releaseFingerprint(release, assets);
-  if (matchesApprovedSource(previousEntry, source, fingerprint, eligibleAssets)) {
+  if (matchesApprovedSource(previousEntry, source, fingerprint, eligibleAssets, schemaVersion)) {
     return { entry: previousEntry, reused: true };
   }
 
@@ -326,12 +422,6 @@ async function inspectReleaseAssets(source, release, fetchImpl, inspect, previou
         metadata.signerSha256 !== source.expectedSignerSha256.toLowerCase()) {
       throw new Error(`APK signer mismatch in approved repository '${source.repo}'.`);
     }
-    if (source.hostUpdate && metadata.packageName !== "com.aitech.weartak_civ") {
-      throw new Error("WearTAK update APK does not have the WearTAK application ID.");
-    }
-    if (!source.hostUpdate && metadata.packageName === "com.aitech.weartak_civ") {
-      throw new Error("Community repository cannot publish the WearTAK host package.");
-    }
     candidates.push({
       asset,
       apkSha256: createHash("sha256").update(apkBytes).digest("hex"),
@@ -352,10 +442,16 @@ export async function buildCatalog(config, {
   fetchImpl = globalThis.fetch,
   inspect = inspectApk,
   previousCatalog = null,
+  target = "wearos",
 } = {}) {
-  if (config?.schemaVersion !== 1 || !Array.isArray(config.repositories) ||
+  if (target !== "shared") catalogTarget(target);
+  const schemaVersion = target === "shared" ? 2 : 1;
+  if (config?.schemaVersion !== schemaVersion || !Array.isArray(config.repositories) ||
       !Array.isArray(config.pendingRepositories || [])) {
     throw new Error("Approved repository configuration schema is invalid.");
+  }
+  if ((config.catalogTarget ?? "wearos") !== target) {
+    throw new Error("Approved repository configuration does not match the catalog target.");
   }
   if (config.repositories.length > MAX_PLUGINS) {
     throw new Error("Approved repository count exceeds catalog limit.");
@@ -364,7 +460,7 @@ export async function buildCatalog(config, {
   const ids = new Set();
   const repos = new Set();
   for (const source of config.repositories) {
-    validateSource(source);
+    validateSource(source, target, schemaVersion);
     const fullName = `${source.owner.toLowerCase()}/${source.repo.toLowerCase()}`;
     if (ids.has(source.id) || repos.has(fullName)) {
       throw new Error("Approved repository configuration contains duplicates.");
@@ -387,11 +483,12 @@ export async function buildCatalog(config, {
 
   const plugins = [];
   const previousEntries = new Map(
-    (previousCatalog?.plugins || []).map((plugin) => [plugin.id, plugin]),
+    (previousCatalog?.schemaVersion === schemaVersion && Array.isArray(previousCatalog.plugins)
+      ? previousCatalog.plugins : []).map((plugin) => [plugin.id, plugin]),
   );
   for (const source of config.repositories) {
     const apiUrl = `https://api.github.com/repos/${source.owner}/${source.repo}/releases/latest`;
-    const release = await getJson(fetchImpl, apiUrl);
+    const release = await getJson(fetchImpl, apiUrl, `${source.owner}/${source.repo}`);
     if (release === null) {
       throw new Error(`Approved repository '${source.repo}' has no stable release.`);
     }
@@ -403,8 +500,16 @@ export async function buildCatalog(config, {
       fetchImpl,
       inspect,
       previousEntries.get(source.id),
+      schemaVersion,
     );
-    if (selected === null) continue;
+    if (selected === null) {
+      if (source.hostUpdate && (target === "tracker" ||
+          (target === "shared" &&
+            source.targets.some((item) => item.productId === "weartak-tracker")))) {
+        throw new Error("Tracker host APK exceeds the 250 MiB client limit; catalog was not built.");
+      }
+      continue;
+    }
     if (selected.reused) {
       plugins.push(selected.entry);
       continue;
@@ -419,8 +524,12 @@ export async function buildCatalog(config, {
       packageName: selected.metadata.packageName,
       versionName: selected.metadata.versionName,
       versionCode: selected.metadata.versionCode,
-      minHostVersionCode: source.minHostVersionCode,
-      maxHostVersionCode: source.maxHostVersionCode,
+      ...(schemaVersion === 1 ? {
+        minHostVersionCode: source.minHostVersionCode,
+        maxHostVersionCode: source.maxHostVersionCode,
+      } : {
+        targets: source.targets,
+      }),
       apkUrl: assetUrl,
       apkSha256: selected.apkSha256,
       signerSha256: selected.metadata.signerSha256,
@@ -434,8 +543,15 @@ export async function buildCatalog(config, {
   if (new Set(packageNames).size !== packageNames.length) {
     throw new Error("Catalog sources contain duplicate APK package names.");
   }
+  if ((target === "tracker" || (target === "shared" &&
+      config.repositories.some((source) => source.hostUpdate &&
+        source.targets.some((item) => item.productId === "weartak-tracker")))) &&
+      !plugins.some((plugin) => plugin.hostUpdate &&
+        plugin.packageName === CATALOG_TARGETS.get("tracker").packageName)) {
+    throw new Error("Tracker catalog requires an eligible verified host APK.");
+  }
   plugins.sort((left, right) => left.id.localeCompare(right.id));
-  return { schemaVersion: 1, plugins };
+  return { schemaVersion, plugins };
 }
 
 export function signCatalog(catalog, privateKeyPem, expectedPublicKeyBase64) {
@@ -468,16 +584,22 @@ export function signCatalog(catalog, privateKeyPem, expectedPublicKeyBase64) {
 
 async function main() {
   const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  const target = process.env.MARKET_CATALOG_TARGET || "wearos";
+  const profile = target === "shared" ? null : catalogTarget(target);
   const configPath = process.env.MARKET_APPROVED_REPOSITORIES ||
-    path.join(currentDir, "approved-repositories.json");
+    (profile && path.join(currentDir, profile.configFile));
+  if (!configPath) throw new Error("Shared catalog requires MARKET_APPROVED_REPOSITORIES.");
   const config = JSON.parse(await readFile(configPath, "utf8"));
   const privateKey = process.env.MARKET_CATALOG_SIGNING_KEY || "";
   const publicKey = process.env.MARKET_CATALOG_PUBLIC_KEY || "";
   signCatalog({ schemaVersion: 1, plugins: [] }, privateKey, publicKey);
-  const previousCatalog = await fetchPreviousCatalog(globalThis.fetch, publicKey);
-  const catalog = await buildCatalog(config, { previousCatalog });
+  const previousCatalog = profile
+    ? await fetchPreviousCatalog(globalThis.fetch, publicKey, target)
+    : null;
+  const catalog = await buildCatalog(config, { previousCatalog, target });
   const envelope = signCatalog(catalog, privateKey, publicKey);
-  const outputDir = process.env.MARKET_OUTPUT_DIR || path.join(currentDir, "site");
+  const outputDir = process.env.MARKET_OUTPUT_DIR ||
+    path.join(currentDir, profile ? profile.outputDirectory : "shared-site");
   await mkdir(outputDir, { recursive: true });
   await writeFile(path.join(outputDir, "catalog.json"), envelope, { mode: 0o644 });
   console.log(`Published catalog envelope with ${catalog.plugins.length} release(s).`);
