@@ -2,9 +2,11 @@
 
 This repository owns publisher code and a reusable workflow; it does not
 change the active WearTAK mirror or deploy production content by itself. The
-published URL remains
+published root URL remains
 `https://aegorsuch.github.io/weartak-wearos/catalog.json`, preserving the URL
-and signing identity already trusted by watch builds.
+and signing identity already trusted by watch builds. The publisher builds
+both root and `https://aegorsuch.github.io/weartak-wearos/stable/catalog.json`
+in one Pages artifact, using the same signing identity.
 
 The publisher reads only reviewed entries in
 [`market-publisher/approved-repositories.json`](../market-publisher/approved-repositories.json).
@@ -12,6 +14,31 @@ It queries stable GitHub releases, enforces APK package and signer policy,
 checks HTTPS redirects and download limits, computes SHA-256 digests, and
 signs the catalog with Ed25519. It reuses unchanged entries only from the
 previous catalog after verifying that catalog's signature.
+
+## Host package transition
+
+The approved stable host is `com.weartak.wearos`, signed by the production
+certificate in the approval file. Dev APKs and prereleases are not eligible.
+The former `com.aitech.weartak_civ` package is a separate Android app: it
+cannot be updated in place or have its data automatically migrated by this
+catalog. Previous entries for that package are not reused under the new
+approval.
+
+The root catalog contains only approved plugins. The stable catalog contains
+the same plugin entries and the approved native stable host. Thus existing
+legacy and Dev clients can continue parsing the root feed, but legacy host
+self-updates are no longer provided. At WearOS revision
+[`1f181d22`](https://github.com/aegorsuch/weartak-wearos/blob/1f181d2229bde4709dad64f7dedfa46575cd2ba5/app/src/main/java/com/aitech/weartak_civ/market/MarketCatalog.kt),
+the renamed stable client accepts its own host entry and filters a legacy v1
+host entry, but legacy and Dev clients reject a v1 catalog containing the
+stable renamed host entry. Adding both host entries to one feed is not a safe
+migration strategy.
+
+Before deploying, stop or update every older root-only Pages publisher: a Pages
+deployment replaces the entire artifact and can erase the stable path. Verify
+both signatures, plugin inventories, and client parsing after deployment
+before configuring stable clients to use the stable URL. Caller pins require
+a separately reviewed update after a canonical publisher commit exists.
 
 ## Reusable workflow
 
@@ -21,7 +48,9 @@ checks out publisher source at the caller-provided immutable `publisher_ref`,
 runs tests, builds the signed catalog, and uses the caller workflow's GitHub
 context and token permissions for Pages deployment. GitHub documents that
 the `github` context in a called workflow is associated with its caller; Pages
-therefore remains associated with the caller repository.
+therefore remains associated with the caller repository. This revision accepts
+only `catalog_target: wearos` and the WearOS caller; Tracker callers must
+remain pinned to a Tracker-capable revision.
 
 The caller must grant `contents: read`, `pages: write`, and `id-token: write`
 to the reusable-workflow job and pass its existing public key as

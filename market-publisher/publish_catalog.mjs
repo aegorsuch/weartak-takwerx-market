@@ -17,7 +17,10 @@ export const MAX_APK_BYTES = 250 * 1024 * 1024;
 const MAX_CATALOG_BYTES = 512 * 1024;
 const MAX_PLUGINS = 200;
 const PUBLISHED_CATALOG_URL = "https://aegorsuch.github.io/weartak-wearos/catalog.json";
+const PUBLISHED_STABLE_CATALOG_URL = "https://aegorsuch.github.io/weartak-wearos/stable/catalog.json";
 const PACKAGE_PATTERN = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
+const HOST_PACKAGE = "com.weartak.wearos";
+const RESERVED_HOST_PACKAGES = new Set([HOST_PACKAGE, "com.aitech.weartak_civ", "com.weartak.wearos.dev"]);
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 function requireHttps(rawUrl, label) {
@@ -36,11 +39,16 @@ function requireHttps(rawUrl, label) {
 async function fetchHttps(fetchImpl, rawUrl, accept, { githubAssetRedirects = false } = {}) {
   let url = requireHttps(rawUrl, "Request URL");
   for (let redirectCount = 0; redirectCount <= 5; redirectCount += 1) {
+    const headers = {
+      Accept: accept,
+      "User-Agent": "WearTAK-Market-Catalog-Publisher",
+    };
+    if ((url.hostname === "api.github.com" || url.hostname === "github.com") &&
+        process.env.GITHUB_TOKEN) {
+      headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+    }
     const response = await fetchImpl(url, {
-      headers: {
-        Accept: accept,
-        "User-Agent": "WearTAK-Market-Catalog-Publisher",
-      },
+      headers,
       redirect: "manual",
     });
     if (!REDIRECT_STATUSES.has(response.status)) return response;
@@ -68,8 +76,10 @@ async function getJson(fetchImpl, url) {
   return response.json();
 }
 
-export async function fetchPreviousCatalog(fetchImpl, publicKeyBase64) {
-  const response = await fetchHttps(fetchImpl, PUBLISHED_CATALOG_URL, "application/json");
+export async function fetchPreviousCatalog(fetchImpl, publicKeyBase64, target = "root") {
+  if (target !== "root" && target !== "stable") throw new Error("Invalid previous catalog target.");
+  const url = target === "stable" ? PUBLISHED_STABLE_CATALOG_URL : PUBLISHED_CATALOG_URL;
+  const response = await fetchHttps(fetchImpl, url, "application/json");
   if (response.status === 404) return null;
   if (!response.ok) {
     throw new Error(`Previously published catalog request failed (HTTP ${response.status}).`);
@@ -105,6 +115,11 @@ export async function fetchPreviousCatalog(fetchImpl, publicKeyBase64) {
     throw new Error("Previously published catalog schema is invalid.");
   }
   return catalog;
+}
+
+export async function fetchPreviousForBuild(fetchImpl, publicKeyBase64) {
+  return await fetchPreviousCatalog(fetchImpl, publicKeyBase64, "stable") ||
+    await fetchPreviousCatalog(fetchImpl, publicKeyBase64);
 }
 
 async function readLimitedBody(response, limit, label = "Release APK") {
@@ -223,15 +238,21 @@ function validateSource(source) {
   }
   if (source.hostUpdate) {
     if (source.publisherType !== "official" ||
-        source.packageName !== "com.aitech.weartak_civ" ||
+        source.packageName !== HOST_PACKAGE ||
         `${source.owner.toLowerCase()}/${source.repo.toLowerCase()}` !== "aegorsuch/weartak-wearos") {
       throw new Error("Only the official WearTAK repository may publish host updates.");
+    }
+    if (!/^[0-9a-f]{64}$/.test(source.expectedSignerSha256 || "")) {
+      throw new Error("WearTAK host updates require an approved signer.");
     }
   } else if (source.publisherType !== "community" ||
       typeof source.packageName !== "string" ||
       !PACKAGE_PATTERN.test(source.packageName) ||
       !/^[0-9a-f]{64}$/.test(source.expectedSignerSha256 || "")) {
     throw new Error("Community entries require an approved package and signer.");
+  }
+  if (!source.hostUpdate && RESERVED_HOST_PACKAGES.has(source.packageName)) {
+    throw new Error("Community repository cannot publish a WearTAK host package.");
   }
   if (typeof source.assetPattern !== "string" || source.assetPattern.length > 200) {
     throw new Error(`Approved repository '${source.repo}' has an invalid asset pattern.`);
@@ -269,6 +290,11 @@ function matchesApprovedSource(entry, source, fingerprint, eligibleAssets) {
     entry.publisher === source.publisher &&
     entry.publisherType === source.publisherType &&
     entry.packageName === source.packageName &&
+    entry.sourceUrl === `https://github.com/${source.owner}/${source.repo}` &&
+    /^[0-9a-f]{64}$/.test(entry.apkSha256 || "") &&
+    /^[0-9a-f]{64}$/.test(entry.signerSha256 || "") &&
+    Number.isSafeInteger(entry.versionCode) && entry.versionCode > 0 &&
+    typeof entry.versionName === "string" && entry.versionName.length > 0 &&
     entry.minHostVersionCode === source.minHostVersionCode &&
     entry.maxHostVersionCode === source.maxHostVersionCode &&
     entry.hostUpdate === source.hostUpdate &&
@@ -296,6 +322,14 @@ async function inspectReleaseAssets(source, release, fetchImpl, inspect, previou
     console.warn(`Skipping '${source.repo}': matching APKs exceed the 250 MiB client limit.`);
     return null;
   }
+  for (const asset of eligibleAssets) {
+    const url = requireHttps(asset.browser_download_url, "APK URL");
+    if (url.hostname !== "github.com" ||
+        !url.pathname.startsWith(`/${source.owner}/${source.repo}/releases/download/`) ||
+        url.search) {
+      throw new Error(`Approved repository '${source.repo}' APK is not hosted by its GitHub release.`);
+    }
+  }
   const fingerprint = releaseFingerprint(release, assets);
   if (matchesApprovedSource(previousEntry, source, fingerprint, eligibleAssets)) {
     return { entry: previousEntry, reused: true };
@@ -304,10 +338,6 @@ async function inspectReleaseAssets(source, release, fetchImpl, inspect, previou
   const candidates = [];
   for (const asset of eligibleAssets) {
     const downloadUrl = requireHttps(asset.browser_download_url, "APK URL");
-    if (downloadUrl.hostname !== "github.com" ||
-        !downloadUrl.pathname.includes(`/${source.owner}/${source.repo}/releases/download/`)) {
-      throw new Error(`Approved repository '${source.repo}' APK is not hosted by its GitHub release.`);
-    }
     const response = await fetchHttps(
       fetchImpl,
       downloadUrl.toString(),
@@ -326,10 +356,10 @@ async function inspectReleaseAssets(source, release, fetchImpl, inspect, previou
         metadata.signerSha256 !== source.expectedSignerSha256.toLowerCase()) {
       throw new Error(`APK signer mismatch in approved repository '${source.repo}'.`);
     }
-    if (source.hostUpdate && metadata.packageName !== "com.aitech.weartak_civ") {
+    if (source.hostUpdate && metadata.packageName !== HOST_PACKAGE) {
       throw new Error("WearTAK update APK does not have the WearTAK application ID.");
     }
-    if (!source.hostUpdate && metadata.packageName === "com.aitech.weartak_civ") {
+    if (!source.hostUpdate && RESERVED_HOST_PACKAGES.has(metadata.packageName)) {
       throw new Error("Community repository cannot publish the WearTAK host package.");
     }
     candidates.push({
@@ -395,7 +425,10 @@ export async function buildCatalog(config, {
     if (release === null) {
       throw new Error(`Approved repository '${source.repo}' has no stable release.`);
     }
-    if (release.draft || release.prerelease) continue;
+    if (release.draft || release.prerelease) {
+      if (source.hostUpdate) throw new Error("WearTAK host has no eligible stable release.");
+      continue;
+    }
 
     const selected = await inspectReleaseAssets(
       source,
@@ -404,7 +437,10 @@ export async function buildCatalog(config, {
       inspect,
       previousEntries.get(source.id),
     );
-    if (selected === null) continue;
+    if (selected === null) {
+      if (source.hostUpdate) throw new Error("WearTAK host has no eligible APK within the size limit.");
+      continue;
+    }
     if (selected.reused) {
       plugins.push(selected.entry);
       continue;
@@ -466,21 +502,35 @@ export function signCatalog(catalog, privateKeyPem, expectedPublicKeyBase64) {
   });
 }
 
+export async function writeCatalogs(catalog, outputDir, privateKey, publicKey) {
+  const hostEntries = catalog.plugins.filter((plugin) => plugin.hostUpdate);
+  if (hostEntries.length !== 1 || hostEntries[0].packageName !== HOST_PACKAGE) {
+    throw new Error("Stable catalog requires exactly one approved WearTAK host.");
+  }
+  const root = { ...catalog, plugins: catalog.plugins.filter((plugin) => !plugin.hostUpdate) };
+  const rootEnvelope = signCatalog(root, privateKey, publicKey);
+  const stableEnvelope = signCatalog(catalog, privateKey, publicKey);
+  await mkdir(path.join(outputDir, "stable"), { recursive: true });
+  await writeFile(path.join(outputDir, "catalog.json"), rootEnvelope, { mode: 0o644 });
+  await writeFile(path.join(outputDir, "stable", "catalog.json"), stableEnvelope, { mode: 0o644 });
+}
+
 async function main() {
   const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  if ((process.env.MARKET_CATALOG_TARGET || "wearos") !== "wearos") {
+    throw new Error("This publisher supports only the WearOS catalog target.");
+  }
   const configPath = process.env.MARKET_APPROVED_REPOSITORIES ||
     path.join(currentDir, "approved-repositories.json");
   const config = JSON.parse(await readFile(configPath, "utf8"));
   const privateKey = process.env.MARKET_CATALOG_SIGNING_KEY || "";
   const publicKey = process.env.MARKET_CATALOG_PUBLIC_KEY || "";
   signCatalog({ schemaVersion: 1, plugins: [] }, privateKey, publicKey);
-  const previousCatalog = await fetchPreviousCatalog(globalThis.fetch, publicKey);
+  const previousCatalog = await fetchPreviousForBuild(globalThis.fetch, publicKey);
   const catalog = await buildCatalog(config, { previousCatalog });
-  const envelope = signCatalog(catalog, privateKey, publicKey);
   const outputDir = process.env.MARKET_OUTPUT_DIR || path.join(currentDir, "site");
-  await mkdir(outputDir, { recursive: true });
-  await writeFile(path.join(outputDir, "catalog.json"), envelope, { mode: 0o644 });
-  console.log(`Published catalog envelope with ${catalog.plugins.length} release(s).`);
+  await writeCatalogs(catalog, outputDir, privateKey, publicKey);
+  console.log(`Built root and stable catalog envelopes with ${catalog.plugins.length - 1} plugin(s).`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
