@@ -40,6 +40,14 @@ both signatures, plugin inventories, and client parsing after deployment
 before configuring stable clients to use the stable URL. Caller pins require
 a separately reviewed update after a canonical publisher commit exists.
 
+The dual-feed job targets the `github-pages-dual-feed` environment. Before
+updating the caller, create that environment and restrict deployments to
+`main`. Keep the old `github-pages` environment present, with selected-branch
+rules that do not permit `main`, to block old root-only jobs. Verify both
+policies and resolve any in-flight old publisher before activation. GitHub
+can automatically create a missing environment without protection rules, so
+do not delete either environment or rely on automatic creation.
+
 ## Reusable workflow
 
 The workflow at
@@ -57,7 +65,7 @@ to the reusable-workflow job and pass its existing public key as
 `market_catalog_public_key`. On trusted runs, pass the existing signing secret
 explicitly as `catalog_signing_key`; tests can run without this secret. Keep
 the private key in the existing mirror repository. Do not create a
-same-named `catalog_signing_key` secret in the `github-pages` environment,
+same-named `catalog_signing_key` secret in the `github-pages-dual-feed` environment,
 since environment secrets take precedence over a passed secret. The called
 workflow refuses publication for pull requests and `pull_request_target`;
 publication also requires the caller ref to be `main`.
@@ -93,7 +101,7 @@ jobs:
 ```
 
 Keep the existing mirror's schedule and other trusted triggers. Preserve its
-GitHub Pages configuration and `github-pages` environment. Do not pass the
+GitHub Pages configuration and legacy `github-pages` environment. Do not pass the
 signing secret on pull-request runs. Pinning the workflow and checkout to the
 same reviewed SHA means later publisher changes cannot silently acquire the
 secret; every pin update should be reviewed as privileged code.

@@ -60,7 +60,7 @@ jobs:
       group: takwerx-market-catalog
       cancel-in-progress: false
     environment:
-      name: github-pages
+      name: github-pages-dual-feed
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
