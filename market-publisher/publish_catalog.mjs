@@ -294,6 +294,18 @@ function validateSource(source, target, schemaVersion) {
       !/^[A-Za-z0-9_.-]+$/.test(source.repo)) {
     throw new Error("Approved repository name is invalid.");
   }
+  if (target === "wearos-dev") {
+    if (!source.name.endsWith(" Dev")) {
+      throw new Error(`Dev repository '${source.repo}' display name must end with ' Dev'.`);
+    }
+    if (source.hostUpdate || typeof source.releaseTag !== "string" ||
+        !/^dev-[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/.test(source.releaseTag) ||
+        !/^[0-9a-f]{64}$/.test(source.expectedApkSha256 || "")) {
+      throw new Error(`Dev repository '${source.repo}' requires a pinned Dev tag and APK digest; host updates are not supported.`);
+    }
+  } else if (Object.hasOwn(source, "releaseTag") || Object.hasOwn(source, "expectedApkSha256")) {
+    throw new Error("Dev release pins are only supported by the WearOS Dev target.");
+  }
   validateCompatibility(source, schemaVersion);
   if (!["official", "community"].includes(source.publisherType) ||
       typeof source.hostUpdate !== "boolean") {
@@ -324,7 +336,8 @@ function validateSource(source, target, schemaVersion) {
     throw new Error("Community entries require an approved package and signer.");
   }
   if (!source.hostUpdate &&
-      [...CATALOG_TARGETS.values()].some((host) => host.packageName === source.packageName)) {
+      ([...CATALOG_TARGETS.values()].some((host) => host.packageName === source.packageName) ||
+        source.packageName === "com.weartak.wearos.dev")) {
     throw new Error("Community repository cannot publish a WearTAK host package.");
   }
   if (typeof source.assetPattern !== "string" || source.assetPattern.length > 200) {
@@ -380,6 +393,9 @@ async function inspectReleaseAssets(source, release, fetchImpl, inspect, previou
   if (assets.length === 0) {
     throw new Error(`Approved repository '${source.repo}' has no matching APK in its latest release.`);
   }
+  if (source.expectedApkSha256 && assets.length !== 1) {
+    throw new Error(`Dev repository '${source.repo}' must have exactly one matching APK.`);
+  }
   for (const asset of assets) {
     if (!asset.name.toLowerCase().endsWith(".apk") ||
         !Number.isSafeInteger(asset.size) || asset.size <= 0) {
@@ -389,6 +405,9 @@ async function inspectReleaseAssets(source, release, fetchImpl, inspect, previou
   const eligibleAssets = assets.filter((asset) =>
     Number.isSafeInteger(asset.size) && asset.size > 0 && asset.size <= MAX_APK_BYTES);
   if (eligibleAssets.length === 0) {
+    if (source.expectedApkSha256) {
+      throw new Error(`Dev repository '${source.repo}' APK exceeds the 250 MiB client limit.`);
+    }
     console.warn(`Skipping '${source.repo}': matching APKs exceed the 250 MiB client limit.`);
     return null;
   }
@@ -404,6 +423,10 @@ async function inspectReleaseAssets(source, release, fetchImpl, inspect, previou
         !downloadUrl.pathname.includes(`/${source.owner}/${source.repo}/releases/download/`)) {
       throw new Error(`Approved repository '${source.repo}' APK is not hosted by its GitHub release.`);
     }
+    if (source.releaseTag &&
+        downloadUrl.pathname !== `/${source.owner}/${source.repo}/releases/download/${encodeURIComponent(source.releaseTag)}/${encodeURIComponent(asset.name)}`) {
+      throw new Error(`Dev repository '${source.repo}' APK is not hosted under its pinned release tag.`);
+    }
     const response = await fetchHttps(
       fetchImpl,
       downloadUrl.toString(),
@@ -414,6 +437,10 @@ async function inspectReleaseAssets(source, release, fetchImpl, inspect, previou
       throw new Error(`APK download failed for '${source.repo}' (HTTP ${response.status}).`);
     }
     const apkBytes = await readLimitedBody(response, MAX_APK_BYTES);
+    const apkSha256 = createHash("sha256").update(apkBytes).digest("hex");
+    if (source.expectedApkSha256 && apkSha256 !== source.expectedApkSha256) {
+      throw new Error(`APK digest mismatch in approved repository '${source.repo}'.`);
+    }
     const metadata = await inspect(apkBytes, asset);
     if (source.packageName && metadata.packageName !== source.packageName) {
       throw new Error(`WearTAK APK package mismatch in '${source.repo}'.`);
@@ -424,7 +451,7 @@ async function inspectReleaseAssets(source, release, fetchImpl, inspect, previou
     }
     candidates.push({
       asset,
-      apkSha256: createHash("sha256").update(apkBytes).digest("hex"),
+      apkSha256,
       metadata,
     });
   }
@@ -444,7 +471,7 @@ export async function buildCatalog(config, {
   previousCatalog = null,
   target = "wearos",
 } = {}) {
-  if (target !== "shared") catalogTarget(target);
+  if (target !== "shared" && target !== "wearos-dev") catalogTarget(target);
   const schemaVersion = target === "shared" ? 2 : 1;
   if (config?.schemaVersion !== schemaVersion || !Array.isArray(config.repositories) ||
       !Array.isArray(config.pendingRepositories || [])) {
@@ -455,6 +482,9 @@ export async function buildCatalog(config, {
   }
   if (config.repositories.length > MAX_PLUGINS) {
     throw new Error("Approved repository count exceeds catalog limit.");
+  }
+  if (target === "wearos-dev" && config.repositories.length === 0) {
+    throw new Error("WearOS Dev catalog requires at least one approved plugin.");
   }
 
   const ids = new Set();
@@ -487,19 +517,25 @@ export async function buildCatalog(config, {
       ? previousCatalog.plugins : []).map((plugin) => [plugin.id, plugin]),
   );
   for (const source of config.repositories) {
-    const apiUrl = `https://api.github.com/repos/${source.owner}/${source.repo}/releases/latest`;
+    const releasePath = target === "wearos-dev"
+      ? `tags/${encodeURIComponent(source.releaseTag)}` : "latest";
+    const apiUrl = `https://api.github.com/repos/${source.owner}/${source.repo}/releases/${releasePath}`;
     const release = await getJson(fetchImpl, apiUrl, `${source.owner}/${source.repo}`);
     if (release === null) {
-      throw new Error(`Approved repository '${source.repo}' has no stable release.`);
+      throw new Error(`Approved repository '${source.repo}' has no ${target === "wearos-dev" ? "pinned Dev" : "stable"} release.`);
     }
-    if (release.draft || release.prerelease) continue;
+    if (target === "wearos-dev") {
+      if (release.draft || !release.prerelease || release.tag_name !== source.releaseTag) {
+        throw new Error(`Approved repository '${source.repo}' does not have the pinned published Dev prerelease.`);
+      }
+    } else if (release.draft || release.prerelease) continue;
 
     const selected = await inspectReleaseAssets(
       source,
       release,
       fetchImpl,
       inspect,
-      previousEntries.get(source.id),
+      target === "wearos-dev" ? null : previousEntries.get(source.id),
       schemaVersion,
     );
     if (selected === null) {
@@ -585,10 +621,10 @@ export function signCatalog(catalog, privateKeyPem, expectedPublicKeyBase64) {
 async function main() {
   const currentDir = path.dirname(fileURLToPath(import.meta.url));
   const target = process.env.MARKET_CATALOG_TARGET || "wearos";
-  const profile = target === "shared" ? null : catalogTarget(target);
+  const profile = target === "shared" || target === "wearos-dev" ? null : catalogTarget(target);
   const configPath = process.env.MARKET_APPROVED_REPOSITORIES ||
     (profile && path.join(currentDir, profile.configFile));
-  if (!configPath) throw new Error("Shared catalog requires MARKET_APPROVED_REPOSITORIES.");
+  if (!configPath) throw new Error(`${target} catalog requires MARKET_APPROVED_REPOSITORIES.`);
   const config = JSON.parse(await readFile(configPath, "utf8"));
   const privateKey = process.env.MARKET_CATALOG_SIGNING_KEY || "";
   const publicKey = process.env.MARKET_CATALOG_PUBLIC_KEY || "";
@@ -599,7 +635,8 @@ async function main() {
   const catalog = await buildCatalog(config, { previousCatalog, target });
   const envelope = signCatalog(catalog, privateKey, publicKey);
   const outputDir = process.env.MARKET_OUTPUT_DIR ||
-    path.join(currentDir, profile ? profile.outputDirectory : "shared-site");
+    path.join(currentDir, profile ? profile.outputDirectory :
+      target === "wearos-dev" ? "wearos-dev-site" : "shared-site");
   await mkdir(outputDir, { recursive: true });
   await writeFile(path.join(outputDir, "catalog.json"), envelope, { mode: 0o644 });
   console.log(`Published catalog envelope with ${catalog.plugins.length} release(s).`);

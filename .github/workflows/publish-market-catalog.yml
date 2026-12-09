@@ -35,7 +35,7 @@ jobs:
           path: publisher
           persist-credentials: false
       - name: Test catalog publisher
-        run: node --test publisher/market-publisher/tests/publish_catalog.test.mjs
+        run: node --test publisher/market-publisher/tests/*.test.mjs
 
   publish:
     if: github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && github.ref == 'refs/heads/main'

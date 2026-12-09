@@ -71,6 +71,85 @@ relying on client-side filtering. Cache reuse fetches and signature-verifies
 only the selected target's previous catalog. Signed envelope and payload
 schema remain unchanged for these v1 targets.
 
+## WearOS Dev catalog
+
+`MARKET_CATALOG_TARGET=wearos-dev` requires an explicit reviewed
+`MARKET_APPROVED_REPOSITORIES` file with `schemaVersion: 1` and
+`catalogTarget: wearos-dev`. Each plugin uses the v1 source policy fields,
+plus `releaseTag` (a `dev-` tag) and `expectedApkSha256` (lowercase SHA-256).
+Each pinned release must be a published GitHub prerelease with exactly one
+matching APK. Catalog display names must end with ` Dev` (for example,
+`Ditto Dev`). APK version names are preserved exactly; a `dev` suffix is not
+a cross-plugin contract. Dev identity must be established through reviewed
+artifact provenance, approved package and signer, prerelease channel, and
+host compatibility, not cosmetic relabeling of production binaries. The
+publisher downloads and verifies its hash, package and
+signer on every build; it never reuses a previous catalog. Host updates and
+empty approval lists are rejected. Only include independently reviewed Dev
+releases with verified host compatibility and version bounds; stable entries
+are not automatically included.
+
+Provide a dedicated Ed25519 signing key and matching public key using
+`MARKET_CATALOG_SIGNING_KEY` and `MARKET_CATALOG_PUBLIC_KEY`. Local output
+defaults to `market-publisher/wearos-dev-site/catalog.json`. This target is
+not enabled in the reusable deployment workflow. The dedicated workflow below
+owns deployment instead. The Dev host needs the exact HTTPS URL and matching
+public key configured independently of production.
+
+Before deploying, coordinate the host configuration and Dev release owners,
+verify APK provenance, signer and compatibility, and choose a trusted
+deployment arrangement. GitHub Pages replaces the entire site artifact on
+each deployment: publishing a separate Dev-only artifact to the existing site
+would erase the stable catalog, and the existing hourly stable deployment
+would erase a Dev-only path. Preserve and verify both artifacts in every
+deployment or use a separate site. Do not change production trust or publish
+until those safeguards are in place.
+
+### Dedicated deployment
+
+The dedicated endpoint is
+`https://aegorsuch.github.io/weartak-takwerx-market/catalog.json`. Pages is
+enabled for this repository, but the first signed feed still requires reviewed
+release approvals and a successful deployment. The dedicated
+`publish-dev-market-catalog.yml` workflow tests the publisher on relevant
+pushes and pull requests. Publication runs only on manual dispatch from this
+repository's `main` branch, after successful tests and approval of the
+`github-pages-dev` environment. That environment allows only `main` and
+requires the repository owner's review. The workflow builds
+`market-publisher/approved-dev-repositories.json`, uploads only its own Pages
+artifact, then checks the published bytes and Ed25519 signature. Deployment
+uses pinned action revisions, scoped Pages/OIDC permissions and serialized
+runs. Missing or empty approvals fail rather than publishing an empty feed.
+
+A separate Dev Ed25519 key was generated in process memory and sent directly
+to the protected environment secret `DEV_MARKET_CATALOG_SIGNING_KEY`; no
+private key file or log was created. Its X.509 SPKI Base64 public key is in
+repository variable `DEV_MARKET_CATALOG_PUBLIC_KEY`. Do not reuse the APK
+signing certificate or production catalog key. Restrict who can change the
+workflow, approval file, key settings and deployment environment. No private
+backup was exported: losing the Actions secret requires a new key and a Dev
+host trust update. Never silently rotate it. Verify the signed feed and APK
+pins before configuring the host.
+
+The host's Dev build must independently set `TAKWERX_MARKET_CATALOG_URL` to
+the verified dedicated URL and `TAKWERX_MARKET_CATALOG_PUBLIC_KEY` to that
+key's matching public value. The current host Gradle inputs are environment
+variables `WEARTAK_MARKET_CATALOG_URL` and
+`WEARTAK_MARKET_CATALOG_PUBLIC_KEY`, or Gradle properties
+`weartakMarketCatalogUrl` and `weartakMarketCatalogPublicKey`; environment
+variables take precedence. Scope these inputs to the Dev build, because the
+host reads them in its default configuration rather than a Dev-only block.
+Both are currently reported empty in generated
+Dev build configuration. Rebuild and verify the actual installed Dev APK;
+do not change production URL or trust. Catalog host-version bounds are
+explicit review decisions, not APK version codes or Android minSdk values.
+Only use `590` as both minimum and maximum for a plugin after confirming that
+the exact host version was used in its successful compatibility test; widen
+the range only with additional evidence. The reported OmniBlast emulator test
+does not identify the tested host version independently, so it does not yet
+establish that bound. Catalog signer pinning and Android's existing-package
+signer checks remain separate from host binding and compatibility checks.
+
 ## Shared schema v2 (local generation only)
 
 An explicit `MARKET_CATALOG_TARGET=shared` builds one v2 catalog from a
