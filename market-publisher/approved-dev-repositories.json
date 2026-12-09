@@ -52,11 +52,61 @@
       "assetPattern": "^WearTAK-Plugin-MOPP-Dev-5\\.9\\.0-dev-v591\\.apk$",
       "releaseTag": "dev-5.9.0-7c5d0df",
       "expectedApkSha256": "39ed9bc1016279836f8a01322e55618ee5de817709de80bc60720d0d47671710"
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-omniblast",
+      "id": "omniblast-dev",
+      "name": "OmniBlast Dev",
+      "description": "Prototype; not for operational use. Discovery, binding and initialization tested on one Dev host build, code 590; other builds are unverified. BLE integration is not implemented; production-plugin coexistence and operational behavior are unverified.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.omniblast.dev",
+      "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
+      "minHostVersionCode": 590,
+      "maxHostVersionCode": 590,
+      "assetPattern": "^WearTAK-Plugin-OmniBlast-0\\.1\\.0-dev-local-9d70536\\.apk$",
+      "releaseTag": "dev-0.1.0-9d70536",
+      "expectedApkSha256": "01f5ee083b2c7bb0ac95ea94f0ff9f7b6d2fa3578faae9197618f67355115ef0"
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-sextant",
+      "id": "sextant-dev",
+      "name": "Sextant Dev",
+      "description": "Discovery, binding and initialization tested on one Dev host build, code 590; other builds are unverified. Device operation and production-plugin coexistence are unverified.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.sextant.dev",
+      "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
+      "minHostVersionCode": 590,
+      "maxHostVersionCode": 590,
+      "assetPattern": "^WearTAK-Plugin-Sextant-5\\.9\\.0-dev-ec8f82ef\\.apk$",
+      "releaseTag": "dev-5.9.0-ec8f82ef",
+      "expectedApkSha256": "38c6b4776e5747ac08af28e1b6427189f2d3eddd7e4d49b6b540cc3462fd3c9d"
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-tak-cad",
+      "id": "tak-cad-dev",
+      "name": "TAK CAD Dev",
+      "description": "Discovery, binding and initialization tested on one Dev host build, code 590; other builds are unverified. Device operation and production-plugin coexistence are unverified.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.takcad.dev",
+      "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
+      "minHostVersionCode": 590,
+      "maxHostVersionCode": 590,
+      "assetPattern": "^WearTAK-Plugin-TAK-CAD-Dev-5\\.9\\.0-dev\\.apk$",
+      "releaseTag": "dev-tak-cad-5.9.0-5b7dba9",
+      "expectedApkSha256": "c997747c5eaed6a5862da06d3fd559cca568977efa21bbae7e7a16e769f90419"
     }
   ],
   "pendingRepositories": [
     "aegorsuch/weartak-plugin-ditto",
-    "aegorsuch/weartak-plugin-omniblast",
     "aegorsuch/weartak-plugin-uas-tool"
   ]
 }
