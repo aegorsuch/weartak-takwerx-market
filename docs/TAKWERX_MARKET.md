@@ -131,6 +131,20 @@ backup was exported: losing the Actions secret requires a new key and a Dev
 host trust update. Never silently rotate it. Verify the signed feed and APK
 pins before configuring the host.
 
+The first reviewed Dev source is Jumpmaster's `dev-0.1.0-21a600f` release,
+package `com.weartak.plugin.jumpmaster.dev`, pinned to the independently
+verified APK hash in the Dev approval file. The release includes GPL text,
+runtime notices, and exact public Jumpmaster and SDK source revisions with
+rebuild instructions. Its emulator discovery, initialization and binding test
+used host APK SHA-256
+`7826dab386b0fc4c5b63ff0abc5d32af6c0f9c3087025d567a3e2485b11a43a7`,
+identified as Dev host version code `590`; approval is limited to `590` through
+`590`. This is a version-code filter, not evidence that every host build
+sharing that code is compatible. This prototype is not for operational use. Aircraft profiles and wind
+providers are not implemented; production-signed coexistence and inline
+subtitle rendering remain unverified and are disclosed in the catalog.
+Other pending repositories are not fetched or published.
+
 The host's Dev build must independently set `TAKWERX_MARKET_CATALOG_URL` to
 the verified dedicated URL and `TAKWERX_MARKET_CATALOG_PUBLIC_KEY` to that
 key's matching public value. The current host Gradle inputs are environment
