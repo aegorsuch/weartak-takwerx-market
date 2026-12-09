@@ -18,11 +18,27 @@
       "assetPattern": "^WearTAK-Plugin-Jumpmaster-0\\.1\\.0-dev-21a600f\\.apk$",
       "releaseTag": "dev-0.1.0-21a600f",
       "expectedApkSha256": "b148dcc269a355fa141e473a9fa3a1391a7dc0139ce80013cd8a5e2476f2eef5"
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-lace",
+      "id": "lace-dev",
+      "name": "LACE Dev",
+      "description": "Discovery, initialization and binding tested with Dev host code 590 on emulator and watch; other host builds sharing that code are unverified. Operational features and simultaneous production-plugin operation remain unverified.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.lace.dev",
+      "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
+      "minHostVersionCode": 590,
+      "maxHostVersionCode": 590,
+      "assetPattern": "^WearTAK-Plugin-LACE-5\\.9\\.0-dev\\.apk$",
+      "releaseTag": "dev-5.9.0-3a8df98",
+      "expectedApkSha256": "92a4ac7d22e68ee5f2985f4265f12e3f7b929586ad81f6b31429b90e53f5fce3"
     }
   ],
   "pendingRepositories": [
     "aegorsuch/weartak-plugin-ditto",
-    "aegorsuch/weartak-plugin-lace",
     "aegorsuch/weartak-plugin-mopp",
     "aegorsuch/weartak-plugin-omniblast",
     "aegorsuch/weartak-plugin-uas-tool"
