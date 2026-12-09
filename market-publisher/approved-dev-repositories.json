@@ -103,10 +103,26 @@
       "assetPattern": "^WearTAK-Plugin-TAK-CAD-Dev-5\\.9\\.0-dev\\.apk$",
       "releaseTag": "dev-tak-cad-5.9.0-5b7dba9",
       "expectedApkSha256": "c997747c5eaed6a5862da06d3fd559cca568977efa21bbae7e7a16e769f90419"
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-uas-tool",
+      "id": "uas-tool-dev",
+      "name": "UAS Tool Dev",
+      "description": "Prototype; not for operational use. Discovery, binding and initialization tested on one Dev host build, code 590; other builds are unverified. Flight controls and ATAK bridge are not implemented. Production-plugin coexistence and live menu label are unverified.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.uastool.dev",
+      "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
+      "minHostVersionCode": 590,
+      "maxHostVersionCode": 590,
+      "assetPattern": "^WearTAK-Plugin-UAS-Tool-0\\.1\\.1-dev-local-7f4d373\\.apk$",
+      "releaseTag": "dev-0.1.1-7f4d373",
+      "expectedApkSha256": "dd4bcf31de13ad7fac6da4da18d3010c20cad5db7b2aaca6f9b20494ff394c4a"
     }
   ],
   "pendingRepositories": [
-    "aegorsuch/weartak-plugin-ditto",
-    "aegorsuch/weartak-plugin-uas-tool"
+    "aegorsuch/weartak-plugin-ditto"
   ]
 }
