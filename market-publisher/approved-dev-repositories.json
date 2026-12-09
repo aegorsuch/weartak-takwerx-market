@@ -35,11 +35,27 @@
       "assetPattern": "^WearTAK-Plugin-LACE-5\\.9\\.0-dev\\.apk$",
       "releaseTag": "dev-5.9.0-3a8df98",
       "expectedApkSha256": "92a4ac7d22e68ee5f2985f4265f12e3f7b929586ad81f6b31429b90e53f5fce3"
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-mopp",
+      "id": "mopp-dev",
+      "name": "MOPP Dev",
+      "description": "Prototype; not for operational use. Discovery and binding tested on one Dev host build; PPE actions require host support. Unsupported hosts should show Update WearTAK and block PPE actions; old-host display remains unverified. Saving and this build's editor behavior remain unverified.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.mopp.dev",
+      "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
+      "minHostVersionCode": 1,
+      "maxHostVersionCode": 590,
+      "assetPattern": "^WearTAK-Plugin-MOPP-Dev-5\\.9\\.0-dev-v591\\.apk$",
+      "releaseTag": "dev-5.9.0-7c5d0df",
+      "expectedApkSha256": "39ed9bc1016279836f8a01322e55618ee5de817709de80bc60720d0d47671710"
     }
   ],
   "pendingRepositories": [
     "aegorsuch/weartak-plugin-ditto",
-    "aegorsuch/weartak-plugin-mopp",
     "aegorsuch/weartak-plugin-omniblast",
     "aegorsuch/weartak-plugin-uas-tool"
   ]
