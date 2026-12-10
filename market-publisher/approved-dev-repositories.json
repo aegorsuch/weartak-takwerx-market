@@ -7,7 +7,7 @@
       "repo": "weartak-plugin-jumpmaster",
       "id": "jumpmaster-dev",
       "name": "Jumpmaster Dev",
-      "description": "Prototype; not for operational use. Discovery, initialization and binding tested on one Dev host build, code 590; other builds sharing that code are unverified. Aircraft profiles and wind providers are not implemented. Production-signed coexistence and inline subtitle rendering are unverified.",
+      "description": "Prototype; not for operational use. A prior release bound and initialized on one Dev host build, code 590; this release has not been device tested. Aircraft profiles and wind providers are not implemented. Production-signed coexistence and inline subtitle rendering are unverified.",
       "publisher": "aegorsuch",
       "publisherType": "community",
       "hostUpdate": false,
@@ -15,9 +15,9 @@
       "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
       "minHostVersionCode": 590,
       "maxHostVersionCode": 590,
-      "assetPattern": "^WearTAK-Plugin-Jumpmaster-0\\.1\\.0-dev-21a600f\\.apk$",
-      "releaseTag": "dev-0.1.0-21a600f",
-      "expectedApkSha256": "b148dcc269a355fa141e473a9fa3a1391a7dc0139ce80013cd8a5e2476f2eef5"
+      "assetPattern": "^WearTAK-Plugin-Jumpmaster-5\\.9\\.0-dev-2c6b0ec\\.apk$",
+      "releaseTag": "dev-5.9.0-2c6b0ec",
+      "expectedApkSha256": "cb1bee55eea79672eef7656186b225c8044794f7d5421bb298c78b9e8a12cd8f"
     },
     {
       "owner": "aegorsuch",
@@ -109,7 +109,7 @@
       "repo": "weartak-plugin-uas-tool",
       "id": "uas-tool-dev",
       "name": "UAS Tool Dev",
-      "description": "Prototype; not for operational use. Discovery, binding and initialization tested on one Dev host build, code 590; other builds are unverified. Flight controls and ATAK bridge are not implemented. Production-plugin coexistence and live menu label are unverified.",
+      "description": "Prototype; not for operational use. A prior release bound and initialized on one Dev host build, code 590; this release has not been device tested. Flight controls and ATAK bridge are not implemented. Production-plugin coexistence and live menu label are unverified.",
       "publisher": "aegorsuch",
       "publisherType": "community",
       "hostUpdate": false,
@@ -117,9 +117,9 @@
       "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
       "minHostVersionCode": 590,
       "maxHostVersionCode": 590,
-      "assetPattern": "^WearTAK-Plugin-UAS-Tool-0\\.1\\.1-dev-local-7f4d373\\.apk$",
-      "releaseTag": "dev-0.1.1-7f4d373",
-      "expectedApkSha256": "dd4bcf31de13ad7fac6da4da18d3010c20cad5db7b2aaca6f9b20494ff394c4a"
+      "assetPattern": "^WearTAK-Plugin-UAS-Tool-5\\.9\\.0-dev-local-c51f414\\.apk$",
+      "releaseTag": "dev-5.9.0-c51f414",
+      "expectedApkSha256": "bbe5781f5e02342975a5be0d38c4f9cf565e744acd6ce5ec25cc4b21b7598e9d"
     }
   ],
   "pendingRepositories": [
