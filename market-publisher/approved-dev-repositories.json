@@ -58,7 +58,7 @@
       "repo": "weartak-plugin-omniblast",
       "id": "omniblast-dev",
       "name": "OmniBlast Dev",
-      "description": "Prototype; not for operational use. Discovery, binding and initialization tested on one Dev host build, code 590; other builds are unverified. BLE integration is not implemented; production-plugin coexistence and operational behavior are unverified.",
+      "description": "Prototype; not for operational use. Discovery, binding and initialization tested on one Dev host build, code 590; other builds are unverified. BLE scan and connection are experimental and unverified on hardware; event transfer, notifications and data parsing are not implemented. Production-plugin coexistence is unverified.",
       "publisher": "aegorsuch",
       "publisherType": "community",
       "hostUpdate": false,
@@ -66,9 +66,9 @@
       "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
       "minHostVersionCode": 590,
       "maxHostVersionCode": 590,
-      "assetPattern": "^WearTAK-Plugin-OmniBlast-0\\.1\\.0-dev-local-9d70536\\.apk$",
-      "releaseTag": "dev-0.1.0-9d70536",
-      "expectedApkSha256": "01f5ee083b2c7bb0ac95ea94f0ff9f7b6d2fa3578faae9197618f67355115ef0"
+      "assetPattern": "^weartak-plugin-omniblast-dev\\.apk$",
+      "releaseTag": "dev-5.9.0-0554a43",
+      "expectedApkSha256": "63e15d890096439f01f92ed0baaef5cd9b34cc27ee5a95bb17f455e5e207df04"
     },
     {
       "owner": "aegorsuch",
