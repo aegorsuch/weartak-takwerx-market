@@ -2,13 +2,13 @@
 
 This repository owns publisher code and reusable workflows; it does not
 change the active WearTAK mirror by itself. WearOS publishes two signed feeds
-to its existing Pages site: the root `catalog.json` remains the plugin feed
+to its existing Pages site: root `catalog.json` remains the plugin feed
 already trusted by watches, while `stable/catalog.json` includes the approved
 WearTAK host update.
 
 The publisher reads only reviewed entries in
 [`market-publisher/approved-repositories.json`](../market-publisher/approved-repositories.json).
-It queries stable GitHub releases, enforces APK package and signer policy,
+It queries published GitHub releases, enforces APK package and signer policy,
 checks HTTPS redirects and download limits, computes SHA-256 digests, and
 signs the catalog with Ed25519. It reuses unchanged entries only from the
 previous catalog after verifying that catalog's signature.
@@ -27,6 +27,11 @@ identity remains `id: weartak`, `packageName: com.weartak.wearos`,
 `aegorsuch/weartak-wearos`. The publisher attribution remains `WearTAK`.
 Clients may hide redundant host-row attribution after validating the host
 identity; the signed catalog retains that attribution.
+
+The stable feed at `/stable/catalog.json` contains the official
+`com.weartak.wearos` host package. The root feed excludes the host and retains
+the plugin catalog already trusted by watches. Both feeds are published
+together by the reusable `wearos` target.
 
 Tracker is approved only in
 [`approved-tracker-repositories.json`](../market-publisher/approved-tracker-repositories.json),
@@ -55,14 +60,13 @@ its own approval file and previous signed catalog URL:
 | `wearos` | `aegorsuch/weartak-wearos` | `https://aegorsuch.github.io/weartak-wearos/catalog.json` (plugins); `https://aegorsuch.github.io/weartak-wearos/stable/catalog.json` (host + plugins) |
 | `tracker` | `aegorsuch/weartak-tracker` | `https://aegorsuch.github.io/weartak-tracker/catalog.json` (planned; not activated) |
 
-WearOS root and stable feeds are written in one artifact; the root excludes
-the host and stable feed includes it. Cache reuse prefers the signature-
-verified stable feed and falls back to the root only when the stable URL is
+WearOS root and stable feeds are written in one artifact; cache reuse prefers
+the signature-verified stable feed and falls back to root only when stable is
 missing. Invalid signatures fail closed. Tracker uses its own caller-owned
 Pages site. The workflow rejects a caller/target mismatch before checking out
-publisher code or using the signing key. Never deploy different catalog
-targets to the same Pages site: a Pages deployment replaces that site's
-artifact. Local output defaults are separate as well:
+publisher code or using the signing key. Never deploy different targets to
+the same Pages site: a Pages deployment replaces that site's artifact. Local
+output defaults are separate as well:
 `market-publisher/site` for WearOS and `market-publisher/tracker-site` for
 Tracker. Keep overrides via `MARKET_OUTPUT_DIR` separate.
 
@@ -74,80 +78,223 @@ relying on client-side filtering. Cache reuse fetches and signature-verifies
 only the selected target's previous catalog. Signed envelope and payload
 schema remain unchanged for these v1 targets.
 
-## WearOS Release catalog
+## Dev catalog
 
-Release plugins declare `minHostVersionCode: 1` and
-`maxHostVersionCode: null`, so the catalog does not impose plugin-specific
-version limits within the Release track. This compatibility policy does not
-prove that every plugin works with every host build; plugin-specific runtime
-requirements and verification status remain documented with each approval.
+`MARKET_CATALOG_TARGET=wearos-dev` requires an explicit reviewed
+`MARKET_APPROVED_REPOSITORIES` file with `schemaVersion: 1` and
+`catalogTarget: wearos-dev`. Community plugins use the v1 source policy fields,
+plus `releaseTag` (a `dev-` tag) and `expectedApkSha256` (lowercase SHA-256).
+Each pinned release must be a published GitHub prerelease with exactly one
+matching APK. Community display names must end with ` Dev` (for example,
+`Ditto Dev`). APK version names are preserved exactly; a `dev` suffix is not a
+cross-plugin contract. Dev identity requires reviewed source and artifact pins,
+approved package and signer, prerelease channel, and host compatibility.
 
-## WearOS Dev catalog
+The canonical Dev feed is
+`https://aegorsuch.github.io/weartak-takwerx-market/catalog.json`. Its signed
+schemaVersion 1 catalog currently contains seven plugins and no Dev host
+self-update entry. A self-update must be added to this same catalog, not a
+second catalog path, after the universal APK for
+`com.weartak.wearos.dev` is verified. That APK must contain both
+`armeabi-v7a` and `x86_64` (and no other ABI), use the pinned Dev signer
+`a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830`, fit the
+client's 250 MiB limit, and have a versionCode newer than the installed Dev
+host. Public Dev release `WearTAK-Dev` now contains the verified 593 universal
+and x86_64 APKs; the superseded 590 APKs were removed after replacement
+verification.
 
-`MARKET_CATALOG_TARGET=wearos-dev` uses the reviewed
-`approved-dev-repositories.json` file and publishes to the separate endpoint
-`https://aegorsuch.github.io/weartak-takwerx-market/catalog.json`. Dev and
-Release catalogs use separate signing keys, host packages and approval
-tracks. Community plugins must be published GitHub prereleases with pinned
-APK digests, packages and signers. Each declares
-`minHostVersionCode: 1` and `maxHostVersionCode: null`; catalog policy does not
-impose plugin-specific version limits within the Dev track. This does not
-prove that every plugin works with every host build.
+The WearTAK Dev release contains exactly two APK assets and no provenance
+manifest or other asset. The catalog selects only the universal APK; the
+x86_64-only APK remains emulator-specific. The approval pins the full source
+commit, version, both APK SHA-256 digests, expected signer, package and ABI
+sets. The publisher downloads and hashes both APKs, inspects package/version/
+signer/ABIs, rejects extra or missing release assets, and publishes only the
+universal APK. The Dev catalog remains Ed25519-signed; removing the separate
+provenance file does not weaken catalog or APK verification.
 
-No Dev host self-update is currently approved in the published catalog. The
-public `WearTAK-Dev` release has only ABI-specific APKs, not the required
-versionCode-bound universal APK and RSA-3072+ signed `provenance.json` manifest.
-Do not publish or select those older APKs as a host update. A future host
-release must bind the full source commit, local build/tool versions,
-package/version/signer, APK hashes, roles and ABIs; the catalog APK must
-contain exactly `armeabi-v7a` and `x86_64`, with a separate x86_64 emulator
-artifact. The publisher verifies manifest signature, asset URLs and digests,
-APK package/version/signer/ABIs, host identity and monotonic version floor,
-and rejects host releases below any included plugin's minimum. Keep
-provenance, APK and catalog signing keys distinct.
+The public Dev 593 source pin is [commit
+`6c215fc96f03335b5fde8e7340cd1c6cc0f03ad5`](https://github.com/aegorsuch/weartak-wearos/commit/6c215fc96f03335b5fde8e7340cd1c6cc0f03ad5).
+The mutable [`WearTAK-Dev` release tag](https://github.com/aegorsuch/weartak-wearos/releases/tag/WearTAK-Dev)
+resolves to a different commit, so it is used only to locate release assets
+and is not evidence that they were built from the pinned source. Source and
+artifact hashes are independently reviewed and pinned in the approval; this
+is not a cryptographic build attestation.
 
-The exact release asset name is `provenance.json`, shared by both APK assets.
-Its envelope contains only base64 `payload` and `signature`; the compact UTF-8
-payload is signed as `WEARTAK-DEV-PROVENANCE\0 || payloadBytes` with RSA
-PKCS#1 v1.5 and SHA-256. Payload pins source, build, host package/version/
-signer, plus both APK names, hashes, roles and sorted ABIs. The provenance key
-is pinned separately from APK and catalog signing keys.
+| APK role | SHA-256 |
+| --- | --- |
+| Universal catalog APK | `761ac60bcf360f1fd176bdaba3f806e4ca6ed0b753ed1a0e39b6ca4e1cdc8d04` |
+| Emulator x86_64 APK | `5cba1353e54142665e6c47462ec6e2278ca42d8acb1130be9335ba73e2e7a659` |
 
-All seven approved plugins connected on emulator WearTAK Dev host code 592 in
-a startup/discovery/binding test. This is not evidence of full plugin
-functionality, hardware behavior, or compatibility with every future host.
-Plugin limitations and unverified behavior remain disclosed in each approval.
+The initial host approval pins the verified installed versionCode as its
+minimum floor; later builds compare against the previous signed Dev catalog.
+Dev plugin approvals must set `maxHostVersionCode` to `null`; upper version
+ceilings are not supported.
 
-The Dev host build must set `WEARTAK_MARKET_CATALOG_URL` to the dedicated feed
-and `WEARTAK_MARKET_CATALOG_PUBLIC_KEY` to the matching Dev catalog key
-(equivalently, Gradle properties `weartakMarketCatalogUrl` and
-`weartakMarketCatalogPublicKey`). Keep these inputs Dev-only; never change
-Release URL or trust. The dedicated workflow publishes only on manual
-dispatch from `main`, after tests and approval of the protected
-`github-pages-dev` environment. It verifies the deployed feed signature.
-Pages for the Dev market repository is separate from the caller-owned WearOS
-Pages site, so Dev deployments do not replace either WearOS feed.
+The Dev client trusts its dedicated Ed25519 catalog key, not the Release key.
+Keep `DEV_MARKET_CATALOG_SIGNING_KEY` and
+`DEV_MARKET_CATALOG_PUBLIC_KEY` separate from Release credentials. The existing
+protected `github-pages-dev` environment requires owner approval; the workflow
+publishes only after manual dispatch from `main`. The host update is not live
+until the approved APK-only publisher change is deployed to this feed.
 
-The live feed must still be checked after deployment: source approvals and
-successful local tests do not publish catalog content. Configure or update the
-Dev host only after verifying the published URL, signature, and host settings.
+Dev plugin approvals support every Dev host version, with minimum `1` and no
+maximum:
+
+| Plugin | Minimum | Maximum |
+| --- | ---: | ---: |
+| Jumpmaster | 1 | None |
+| LACE | 1 | None |
+| MOPP | 1 | None |
+| OmniBlast | 1 | None |
+| Sextant | 1 | None |
+| TAK CAD | 1 | None |
+| UAS Tool | 1 | None |
+
+All seven plugins connected to emulator WearTAK Dev host code 592 in a
+startup/discovery/binding test. This does not verify complete plugin
+functionality, hardware behavior, or every future Dev host. Removing host
+version bounds makes all Dev plugins eligible on every Dev host, but does not
+guarantee runtime compatibility. Keep Dev and Release approval tracks separate.
+
+The latest Dev source and catalog review found these release details. A tag
+resolving to a source commit does not prove that the published APK was built
+from that commit:
+
+| Plugin | Dev tag -> source commit | APK code | compileSdk / minSdk | SDK/API evidence |
+| --- | --- | ---: | --- | --- |
+| Jumpmaster | `dev-5.9.0-2c6b0ec` -> `2c6b0ecae702631bd6fad7560287877d168ef364` | 2 | 34 / 30 | Local debug/release SDK AAR |
+| LACE | `dev-5.9.0-3a8df98` -> `3a8df98c84c5f4de3e5df65e893839da79e284ab` | 590 | 35 / 30 | Dev uses release SDK AAR |
+| MOPP | `dev-5.9.0-7c5d0df` -> `7c5d0dfc7bbd5c11c04ae5b10fbb96f5b971824f` | 591 | 35 / 30 | Dev uses release SDK AAR |
+| OmniBlast | `dev-5.9.0-0554a43` -> `0554a4324726d048e0c9ecfb1afd4ca436e852d0` | 3 | 34 / 30 | Local debug/release SDK AAR |
+| Sextant | `dev-5.9.0-ec8f82ef` -> `ec8f82ef79d26c2d0dfd4847ac2d62be81eae384` | 590 | 35 / 30 | Dev uses release SDK AAR |
+| TAK-CAD | `dev-tak-cad-5.9.0-5b7dba9` -> `5b7dba917aaa816e103c774eb0f78cce4c92d659` | 590 | 34 / 30 | External SDK AAR; version not pinned in inspected Gradle file |
+| UAS Tool | `dev-5.9.0-c51f414` -> `c51f4140e6f2c503497a754bf5212d0e90ea119b` | 590 | 34 / 30 | Local SDK AAR and AIDL map-overlay interfaces |
+
+All inspected manifests declare `com.weartak.plugin.action.PLUGIN_SERVICE`.
+The SDK AAR identity/version is not established by the Gradle declarations
+alone. `compileSdk`, `minSdk`, service declarations, and APK version codes do
+not prove host Binder/API compatibility. The old host asset names contain
+`ed4855a1aa11`, but that is not independently established CI source
+provenance. There is no evidence that a newer host is a version-only change.
+Do not infer runtime compatibility from static metadata. Dev plugin approvals
+use minimum `1` and no upper ceiling; keep full functionality and hardware
+compatibility claims limited to verified evidence.
+
+Before claiming runtime compatibility with a higher Dev host, verify host and
+plugin APK hashes, signers, catalog configuration, and the reviewed source/
+artifact pins.
+Test the same-signer host on both a watch and an emulator: install each pinned
+plugin, verify discovery and binding, exercise start/stop and each plugin's
+host API/capability flows, and record results. UAS Tool was temporarily enabled
+for the authorized emulator test; its original preferences were restored and
+verified. No watch settings were changed.
+
+The malformed legacy `weartak-dev-v1` release marker is not valid ownership
+metadata and refers to an arm64 asset that is absent. Do not infer ownership,
+accept that asset, or mutate release assets based on that marker alone. The
+590 host APKs were removed only after independent verification and approval of
+the 593 replacements. Keep the Release URL/key unchanged.
+
+Provide a dedicated Ed25519 signing key and matching public key using
+`MARKET_CATALOG_SIGNING_KEY` and `MARKET_CATALOG_PUBLIC_KEY`. Local output
+defaults to `market-publisher/wearos-dev-site/catalog.json`. This target is
+not enabled in the reusable Release deployment workflow. The dedicated Dev
+workflow owns its deployment. The Dev host must use the exact
+HTTPS URL and matching Dev public key, independently of Release.
+
+Before deploying, coordinate the host configuration and Dev release owners,
+verify the pinned source commit and both APK digests, signer and compatibility.
+GitHub Pages replaces the entire Dev site artifact on each deployment. Release
+and Dev use separate Pages sites and signing keys. Do not change Release trust
+or publish until the replacement is verified and approved.
+
+### Dedicated deployment
+
+The Dev endpoint is
+`https://aegorsuch.github.io/weartak-takwerx-market/catalog.json`. Pages is
+enabled for this repository. The dedicated
+`publish-dev-market-catalog.yml` workflow tests the publisher on relevant
+pushes and pull requests. Publication runs only on manual dispatch from this
+repository's `main` branch, after successful tests and approval of the
+`github-pages-dev` environment. That environment allows only `main` and
+requires the repository owner's review. The workflow builds and verifies one
+signed Dev `catalog.json` artifact. It uses pinned action revisions, scoped
+Pages/OIDC permissions, and serialized runs. Missing or empty plugin
+approvals fail rather than publishing an empty feed.
+
+A separate Dev Ed25519 key was generated in process memory and sent directly
+to the protected environment secret `DEV_MARKET_CATALOG_SIGNING_KEY`; no
+private key file or log was created. Its X.509 SPKI Base64 public key is in
+repository variable `DEV_MARKET_CATALOG_PUBLIC_KEY`. Do not reuse the APK
+signing certificate or production catalog key. Restrict who can change the
+workflow, approval file, key settings and deployment environment. No private
+backup was exported: losing the Actions secret requires a new key and a Dev
+host trust update. Never silently rotate it. Verify the signed feed and APK
+pins before configuring the host.
+
+The first reviewed Dev source is Jumpmaster's `dev-0.1.0-21a600f` release,
+package `com.weartak.plugin.jumpmaster.dev`, pinned to the independently
+verified APK hash in the Dev approval file. The release includes GPL text,
+runtime notices, and exact public Jumpmaster and SDK source revisions with
+rebuild instructions. Its emulator discovery, initialization and binding test
+used host APK SHA-256
+`7826dab386b0fc4c5b63ff0abc5d32af6c0f9c3087025d567a3e2485b11a43a7`,
+identified as Dev host version code `590`. A later emulator test reported
+startup discovery and binding for all seven signed Dev catalog plugins on
+host code `592`; it did not test complete functionality or hardware. This
+prototype is not for operational use. Aircraft profiles and wind
+providers are not implemented; production-signed coexistence and inline
+subtitle rendering remain unverified and are disclosed in the catalog.
+Other pending repositories are not fetched or published.
+
+The Dev build must use the canonical Dev URL and matching Dev public key,
+separate from Release. Verify those values in the actual installed Dev APK;
+do not infer runtime configuration from source defaults. The current host
+Gradle inputs are environment variables `WEARTAK_MARKET_CATALOG_URL` and
+`WEARTAK_MARKET_CATALOG_PUBLIC_KEY`, or Gradle properties
+`weartakMarketCatalogUrl` and `weartakMarketCatalogPublicKey`; environment
+variables take precedence. Scope these inputs to the Dev build, because the
+host reads them in its default configuration rather than a Dev-only block.
+Rebuild and verify the actual installed Dev APK; do not change Release URL or
+trust. Catalog host-version minimums are explicit review decisions, not APK
+version codes or Android minSdk values. WearOS plugin approvals permit every
+same-track host version (minimum `1`, no maximum).
+OmniBlast release
+`5.9.0-p7+de6b9a0e` (package `com.weartak.plugin.omniblast`, version code
+`5900007`, APK SHA-256
+`f553be35d5732edc17e60dbdbc45801445d687f5fbe10f7ac39ca7193978de9b`) was
+discovered and bound by production WearTAK `5.9.0-p1229+870ee7f6` (version
+code `5901229`); Android reported the Binder connection as received and
+bound, and WearTAK logged a settings push for OmniBlast. Its approval retains
+minimum host code `1` and has no upper ceiling; higher Release hosts are not
+runtime-verified by this test. Catalog signer pinning and Android's
+existing-package signer checks remain separate from host binding and
+compatibility checks.
+
+Previously inspected Dev host APKs reported versionCode `590`, equal to the
+then-installed host version, and could not update that installation. A future
+Dev self-update must have a verified versionCode greater than the installed
+host. Public host APKs at versionCode `593` have startup/discovery/binding
+evidence on an emulator. This does not establish full runtime or hardware
+compatibility. Public APK verification does not install an APK; installation
+still requires user confirmation.
 
 ## Shared schema v2 (local generation only)
 
 An explicit `MARKET_CATALOG_TARGET=shared` builds one v2 catalog from a
 reviewed configuration supplied in `MARKET_APPROVED_REPOSITORIES`. The file
-must declare `schemaVersion: 2` and `catalogTarget: shared`; no shared approval
-file or compatibility claims are supplied by default. Each reviewed entry
+must declare `schemaVersion: 2` and `catalogTarget: shared`; no approval file
+is selected by default. Each reviewed entry
 retains the existing source, package, signer and release-asset policy fields,
 but replaces v1 host-version fields with `targets`. Each target has exactly
 `productId`, `editionIds`, `minHostVersionCode` and `maxHostVersionCode`.
 Products are `weartak-wearos` or `weartak-tracker`, with at most one target per
 product. Editions are nonempty, unique selections of `civ` and `mil`; bounds
 are positive safe integer minimums and either null or an integer maximum at
-least as large as the minimum. WearOS plugin targets use minimum 1 and null
-maximum to avoid catalog-imposed version limits within the Release track.
-Tracker-specific bounds remain independent. Host updates must target only
-their own product and retain the existing host identity and signer rules.
+least as large as the minimum. WearOS plugin targets must use minimum `1` and
+no maximum; Tracker targets retain separate reviewed bounds. Host updates must
+target only their own product and retain the existing host identity and signer
+rules.
 
 Use the existing signing key and matching public key through
 `MARKET_CATALOG_SIGNING_KEY` and `MARKET_CATALOG_PUBLIC_KEY`. Local output
@@ -164,6 +311,29 @@ before switching clients. If existing client trust keys differ, resolve that
 separately without silently rotating keys. Until rollout is authorized, retain
 both existing v1 outputs; do not activate the reusable deployment workflow
 for shared output.
+
+### Per-host v2 drafts
+
+`approved-wearos-v2.json` and `approved-tracker-v2.json` are isolated v2
+inputs for the existing shared-mode publisher, not deployment configuration.
+They retain each v1 source and host range. Aster carries both reviewed product
+targets and their respective v1 ranges; other WearOS entries carry only the
+current WearOS CIV target, while the Tracker host carries CIV and MIL. These
+legacy mappings preserve currently configured client eligibility, not proof of
+runtime compatibility or approval for additional products or editions.
+
+Generate each locally using `MARKET_CATALOG_TARGET=shared` and an explicit
+`MARKET_APPROVED_REPOSITORIES` pointing at the desired draft. Supply that
+host's existing signing key and corresponding public key, and a distinct
+`MARKET_OUTPUT_DIR`; never write over a v1 output. Shared mode does not reuse
+the existing signed v1 catalog. The publisher tests check that draft sources
+and host ranges remain aligned with the v1 approval files.
+
+Deployment, URLs, and client changes remain unauthorized. Before rollout,
+review each target and range, verify installed clients and actual runtime
+compatibility, preserve both feeds in each Pages artifact, and test rollback.
+The existing v1 publisher rejects a v2 previous catalog, so save a verified
+v1 artifact for restoration before replacing any existing endpoint.
 
 ### Tracker activation (not performed)
 
@@ -206,7 +376,7 @@ native libraries. The GitHub mirror reports the same size and SHA-256:
 Both publisher and client retain the 262,144,000-byte cap. The following
 p61 findings are historical, not the current release's eligibility.
 
-The previously verified stable release
+The previously verified Release-channel release
 [`WearTAK-Tracker-5.8.4-p61.apk`](https://github.com/aegorsuch/weartak-tracker/releases/tag/takgov-pipeline)
 is 282,357,132 bytes (269.28 MiB). It exceeds the publisher and Tracker client
 limit of 262,144,000 bytes (250 MiB) by 20,213,132 bytes (19.28 MiB).

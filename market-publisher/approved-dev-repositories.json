@@ -120,6 +120,28 @@
       "assetPattern": "^WearTAK-Plugin-UAS-Tool-5\\.9\\.0-dev-local-c51f414\\.apk$",
       "releaseTag": "dev-5.9.0-c51f414",
       "expectedApkSha256": "bbe5781f5e02342975a5be0d38c4f9cf565e744acd6ce5ec25cc4b21b7598e9d"
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-wearos",
+      "id": "weartak-dev",
+      "name": "WearTAK Dev",
+      "description": "Official WearTAK Dev self-update. Universal APK supports armeabi-v7a watches and x86_64 emulator.",
+      "publisher": "WearTAK",
+      "publisherType": "official",
+      "hostUpdate": true,
+      "packageName": "com.weartak.wearos.dev",
+      "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
+      "minHostVersionCode": 1,
+      "maxHostVersionCode": null,
+      "minimumInstalledVersionCode": 592,
+      "assetPattern": "^WearTAK-Dev-5\\.9\\.0-vc593-g6c215fc96f03-universal\\.apk$",
+      "releaseTag": "WearTAK-Dev",
+      "expectedSourceCommit": "6c215fc96f03335b5fde8e7340cd1c6cc0f03ad5",
+      "expectedVersionName": "5.9.0",
+      "expectedVersionCode": 593,
+      "expectedUniversalApkSha256": "761ac60bcf360f1fd176bdaba3f806e4ca6ed0b753ed1a0e39b6ca4e1cdc8d04",
+      "expectedEmulatorApkSha256": "5cba1353e54142665e6c47462ec6e2278ca42d8acb1130be9335ba73e2e7a659"
     }
   ],
   "pendingRepositories": [
