@@ -18,8 +18,8 @@ const source = {
   hostUpdate: false,
   packageName: "org.example.plugin",
   expectedSignerSha256: "a".repeat(64),
-  minHostVersionCode: 590,
-  maxHostVersionCode: 590,
+  minHostVersionCode: 1,
+  maxHostVersionCode: null,
   assetPattern: "^Example-dev\\.apk$",
   releaseTag: "dev-1",
   expectedApkSha256: digest,
@@ -48,6 +48,101 @@ function options({ response = release, bytes = apk, inspected = metadata, calls 
         : new Response(bytes);
     },
     inspect: async () => inspected,
+  };
+}
+
+const hostSignerSha256 = "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830";
+
+function devHostFixture({
+  versionCode = 593,
+  versionName = "5.9.0",
+  universalAbis = ["armeabi-v7a", "x86_64"],
+  emulatorAbis = ["x86_64"],
+  extraAssets = [],
+  downloadOverrides = {},
+  metadataOverrides = {},
+  minimumInstalledVersionCode = 592,
+} = {}) {
+  const sourceCommit = "6c215fc96f03335b5fde8e7340cd1c6cc0f03ad5";
+  const prefix = `WearTAK-Dev-${versionName}-vc${versionCode}-g${sourceCommit.slice(0, 12)}`;
+  const universalName = `${prefix}-universal.apk`;
+  const emulatorName = `${prefix}-x86_64.apk`;
+  const universalBytes = Buffer.from("universal apk");
+  const emulatorBytes = Buffer.from("emulator apk");
+  const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+  const assetUrl = (filename) =>
+    `https://github.com/aegorsuch/weartak-wearos/releases/download/WearTAK-Dev/${filename}`;
+  const hostAsset = (id, name, bytes) => ({
+    id,
+    name,
+    size: bytes.length,
+    digest: `sha256:${digest(bytes)}`,
+    browser_download_url: assetUrl(name),
+  });
+  const hostRelease = {
+    tag_name: "WearTAK-Dev",
+    draft: false,
+    prerelease: true,
+    assets: [
+      hostAsset(1, universalName, universalBytes),
+      hostAsset(2, emulatorName, emulatorBytes),
+      ...extraAssets,
+    ],
+  };
+  const files = new Map([
+    [universalName, universalBytes],
+    [emulatorName, emulatorBytes],
+  ]);
+  const hostApproval = {
+    owner: "aegorsuch",
+    repo: "weartak-wearos",
+    id: "weartak-dev",
+    name: "WearTAK Dev",
+    description: "Official WearTAK Dev self-update.",
+    publisher: "WearTAK",
+    publisherType: "official",
+    hostUpdate: true,
+    packageName: "com.weartak.wearos.dev",
+    expectedSignerSha256: hostSignerSha256,
+    minHostVersionCode: 1,
+    maxHostVersionCode: null,
+    minimumInstalledVersionCode,
+    assetPattern: `^${universalName.replaceAll(".", "\\.")}$`,
+    releaseTag: "WearTAK-Dev",
+    expectedSourceCommit: sourceCommit,
+    expectedVersionName: versionName,
+    expectedVersionCode: versionCode,
+    expectedUniversalApkSha256: digest(universalBytes),
+    expectedEmulatorApkSha256: digest(emulatorBytes),
+  };
+  return {
+    hostApproval,
+    release: hostRelease,
+    universalName,
+    universalBytes,
+    fetchImpl: async (url) => {
+      if (url.hostname === "api.github.com") {
+        return new Response(JSON.stringify(
+          url.pathname.includes("/repos/aegorsuch/weartak-wearos/")
+            ? hostRelease : release,
+        ));
+      }
+      const filename = decodeURIComponent(url.pathname.split("/").pop());
+      const bytes = downloadOverrides[filename] || files.get(filename);
+      if (bytes) return new Response(bytes);
+      if (filename === asset.name) return new Response(apk);
+      return new Response(null, { status: 404 });
+    },
+    inspect: async (_bytes, asset, source) => source.hostUpdate
+      ? {
+        packageName: hostApproval.packageName,
+        versionName,
+        versionCode,
+        signerSha256: hostSignerSha256,
+        nativeAbis: asset.name === universalName ? [...universalAbis] : [...emulatorAbis],
+        ...(metadataOverrides[asset.name] || {}),
+      }
+      : metadata,
   };
 }
 
@@ -90,15 +185,27 @@ test("keeps Dev approvals isolated from stable and requires explicit pins", asyn
   for (const invalid of [
     { ...source, releaseTag: "v1" },
     { ...source, expectedApkSha256: "" },
-    { ...source, hostUpdate: true },
   ]) {
     await assert.rejects(buildCatalog({ ...config, repositories: [invalid] }, options()), /pinned Dev tag/);
   }
+  await assert.rejects(buildCatalog({
+    ...config,
+    repositories: [{ ...source, hostUpdate: true }],
+  }, options()), /WearTAK Dev host approval/);
   await assert.rejects(buildCatalog({ ...config, repositories: [] }, options()), /at least one/);
   await assert.rejects(buildCatalog({ ...config, repositories: [{ ...source, name: "Example" }] }, options()), /display name must end with ' Dev'/);
   await assert.rejects(buildCatalog({ ...config, repositories: [{ ...source, packageName: "com.weartak.wearos.dev" }] }, options()), /cannot publish a WearTAK host package/);
   await assert.rejects(buildCatalog({ schemaVersion: 1, repositories: [source] }), /only supported by the WearOS Dev target/);
   await assert.rejects(buildCatalog(config), /does not match the catalog target/);
+});
+
+test("rejects arbitrary upper host-version ceilings for Dev plugins", async () => {
+  const calls = [];
+  await assert.rejects(buildCatalog({
+    ...config,
+    repositories: [{ ...source, maxHostVersionCode: 591 }],
+  }, options({ calls })), /must support all Dev host versions/);
+  assert.equal(calls.length, 0);
 });
 
 test("Dev CLI fails closed without an explicit approval file", () => {
@@ -115,4 +222,177 @@ test("preserves verified Dev APK version names without requiring a naming conven
   assert.equal(catalog.plugins[0].versionName, "5.9.0");
   assert.equal(catalog.plugins[0].apkSha256, digest);
   assert.equal(catalog.plugins[0].signerSha256, source.expectedSignerSha256);
+});
+
+test("publishes only the pinned universal APK from an APK-only Dev host release", async () => {
+  const fixture = devHostFixture();
+  const catalog = await buildCatalog({
+    schemaVersion: 1,
+    catalogTarget: "wearos-dev",
+    repositories: [fixture.hostApproval],
+  }, {
+    target: "wearos-dev",
+    fetchImpl: fixture.fetchImpl,
+    inspect: fixture.inspect,
+  });
+  assert.equal(catalog.plugins.length, 1);
+  assert.equal(catalog.plugins[0].hostUpdate, true);
+  assert.equal(catalog.plugins[0].apkUrl,
+    `https://github.com/aegorsuch/weartak-wearos/releases/download/WearTAK-Dev/${fixture.universalName}`);
+  assert.equal(catalog.plugins[0].versionCode, 593);
+  assert.equal(catalog.plugins[0].apkSha256,
+    createHash("sha256").update(fixture.universalBytes).digest("hex"));
+  assert.equal(catalog.plugins[0].apkUrl.includes("-x86_64.apk"), false);
+  assert.equal(fixture.release.assets.length, 2);
+});
+
+test("rejects host releases with extra assets, bad digests, metadata, ABIs, or rollback", async () => {
+  const catalogConfig = (hostApproval) => ({
+    schemaVersion: 1,
+    catalogTarget: "wearos-dev",
+    repositories: [hostApproval],
+  });
+  const extraAsset = devHostFixture({
+    extraAssets: [{
+      id: 3,
+      name: "provenance.json",
+      size: 2,
+      digest: `sha256:${"a".repeat(64)}`,
+      browser_download_url: "https://github.com/aegorsuch/weartak-wearos/releases/download/WearTAK-Dev/provenance.json",
+    }],
+  });
+  await assert.rejects(buildCatalog(catalogConfig(extraAsset.hostApproval), {
+    target: "wearos-dev",
+    fetchImpl: extraAsset.fetchImpl,
+    inspect: extraAsset.inspect,
+  }), /exactly two APK assets and no other assets/);
+
+  const badApprovalDigest = devHostFixture();
+  await assert.rejects(buildCatalog(catalogConfig({
+    ...badApprovalDigest.hostApproval,
+    expectedUniversalApkSha256: "f".repeat(64),
+  }), {
+    target: "wearos-dev",
+    fetchImpl: badApprovalDigest.fetchImpl,
+    inspect: badApprovalDigest.inspect,
+  }), /release metadata does not match approval/);
+
+  const wrongSourcePin = devHostFixture();
+  await assert.rejects(buildCatalog(catalogConfig({
+    ...wrongSourcePin.hostApproval,
+    expectedSourceCommit: "a".repeat(40),
+  }), {
+    target: "wearos-dev",
+    fetchImpl: wrongSourcePin.fetchImpl,
+    inspect: wrongSourcePin.inspect,
+  }), /missing pinned universal APK/);
+
+  const badDownloadedBytes = devHostFixture({
+    downloadOverrides: {
+      "WearTAK-Dev-5.9.0-vc593-g6c215fc96f03-universal.apk": Buffer.from("tampered"),
+    },
+  });
+  await assert.rejects(buildCatalog(catalogConfig(badDownloadedBytes.hostApproval), {
+    target: "wearos-dev",
+    fetchImpl: badDownloadedBytes.fetchImpl,
+    inspect: badDownloadedBytes.inspect,
+  }), /universal APK digest mismatch/);
+
+  const missingAbi = devHostFixture({ universalAbis: ["armeabi-v7a"] });
+  await assert.rejects(buildCatalog(catalogConfig(missingAbi.hostApproval), {
+    target: "wearos-dev",
+    fetchImpl: missingAbi.fetchImpl,
+    inspect: missingAbi.inspect,
+  }), /package, version, signer or ABI check failed/);
+
+  const badEmulatorAbi = devHostFixture({ emulatorAbis: ["armeabi-v7a"] });
+  await assert.rejects(buildCatalog(catalogConfig(badEmulatorAbi.hostApproval), {
+    target: "wearos-dev",
+    fetchImpl: badEmulatorAbi.fetchImpl,
+    inspect: badEmulatorAbi.inspect,
+  }), /emulator APK package, version, signer or ABI check failed/);
+
+  const badMetadata = devHostFixture({
+    metadataOverrides: {
+      "WearTAK-Dev-5.9.0-vc593-g6c215fc96f03-universal.apk": {
+        packageName: "com.example.wrong",
+      },
+    },
+  });
+  await assert.rejects(buildCatalog(catalogConfig(badMetadata.hostApproval), {
+    target: "wearos-dev",
+    fetchImpl: badMetadata.fetchImpl,
+    inspect: badMetadata.inspect,
+  }), /universal APK package, version, signer or ABI check failed/);
+
+  for (const metadataOverride of [
+    { versionName: "5.9.1" },
+    { versionCode: 592 },
+    { signerSha256: "b".repeat(64) },
+  ]) {
+    const invalidMetadata = devHostFixture({
+      metadataOverrides: {
+        "WearTAK-Dev-5.9.0-vc593-g6c215fc96f03-universal.apk": metadataOverride,
+      },
+    });
+    await assert.rejects(buildCatalog(catalogConfig(invalidMetadata.hostApproval), {
+      target: "wearos-dev",
+      fetchImpl: invalidMetadata.fetchImpl,
+      inspect: invalidMetadata.inspect,
+    }), /universal APK package, version, signer or ABI check failed/);
+  }
+
+  const rollback = devHostFixture();
+  await assert.rejects(buildCatalog(catalogConfig(rollback.hostApproval), {
+    target: "wearos-dev",
+    fetchImpl: rollback.fetchImpl,
+    inspect: rollback.inspect,
+    previousCatalog: {
+      schemaVersion: 1,
+      plugins: [{
+        id: "weartak-dev",
+        packageName: rollback.hostApproval.packageName,
+        hostUpdate: true,
+        versionCode: 594,
+        apkSha256: "d".repeat(64),
+      }],
+    },
+  }), /rollback or changes bytes/);
+
+  const unchanged = devHostFixture();
+  const unchangedCatalog = await buildCatalog(catalogConfig(unchanged.hostApproval), {
+    target: "wearos-dev",
+    fetchImpl: unchanged.fetchImpl,
+    inspect: unchanged.inspect,
+    previousCatalog: {
+      schemaVersion: 1,
+      plugins: [{
+        id: "weartak-dev",
+        packageName: unchanged.hostApproval.packageName,
+        hostUpdate: true,
+        versionCode: 593,
+        apkSha256: createHash("sha256").update(unchanged.universalBytes).digest("hex"),
+      }],
+    },
+  });
+  assert.equal(unchangedCatalog.plugins[0].versionCode, 593);
+});
+
+test("requires Dev plugins to support every Dev host version", async () => {
+  const fixture = devHostFixture({ versionCode: 593 });
+  const buildWithPlugin = (pluginSource) => buildCatalog({
+    ...config,
+    repositories: [pluginSource, fixture.hostApproval],
+  }, {
+    target: "wearos-dev",
+    fetchImpl: fixture.fetchImpl,
+    inspect: fixture.inspect,
+  });
+  const tooNewMinimum = { ...source, minHostVersionCode: 590 };
+  await assert.rejects(buildWithPlugin(tooNewMinimum),
+    /must support all Dev host versions/);
+  const catalog = await buildWithPlugin(source);
+  assert.equal(catalog.plugins.length, 2);
+  assert.equal(catalog.plugins.find((plugin) => plugin.hostUpdate).versionCode, 593);
+  assert.equal(catalog.plugins.find((plugin) => plugin.id === source.id).maxHostVersionCode, null);
 });

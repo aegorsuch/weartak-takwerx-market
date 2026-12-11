@@ -1,0 +1,409 @@
+{
+  "schemaVersion": 2,
+  "catalogTarget": "shared",
+  "repositories": [
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-wearos",
+      "id": "weartak",
+      "name": "WearTAK-WearOS",
+      "description": "WearTAK application update.",
+      "publisher": "WearTAK",
+      "publisherType": "official",
+      "hostUpdate": true,
+      "packageName": "com.aitech.weartak_civ",
+      "assetPattern": "^WearTAK-[0-9].*\\.apk$",
+      "targets": [
+        {
+          "productId": "weartak-wearos",
+          "editionIds": [
+            "civ"
+          ],
+          "minHostVersionCode": 1,
+          "maxHostVersionCode": null
+        }
+      ]
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-handler",
+      "id": "handler",
+      "name": "Handler",
+      "description": "WearTAK Handler integration plugin.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.handler",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "assetPattern": "^WearTAK-Plugin-Handler-.*\\.apk$",
+      "targets": [
+        {
+          "productId": "weartak-wearos",
+          "editionIds": [
+            "civ"
+          ],
+          "minHostVersionCode": 1,
+          "maxHostVersionCode": null
+        }
+      ]
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-openvpn",
+      "id": "openvpn",
+      "name": "OpenVPN",
+      "description": "WearTAK OpenVPN3/lwIP integration plugin.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.aitech.weartak.openvpn",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "assetPattern": "^WearTAK-Plugin-OpenVPN-.*\\.apk$",
+      "targets": [
+        {
+          "productId": "weartak-wearos",
+          "editionIds": [
+            "civ"
+          ],
+          "minHostVersionCode": 1,
+          "maxHostVersionCode": null
+        }
+      ]
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-tak-cad",
+      "id": "tak-cad",
+      "name": "TAK-CAD",
+      "description": "WearTAK responder plugin for TAK-CAD.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.takcad",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "assetPattern": "^WearTAK-Plugin-TAK-CAD-.*\\.apk$",
+      "targets": [
+        {
+          "productId": "weartak-wearos",
+          "editionIds": [
+            "civ"
+          ],
+          "minHostVersionCode": 1,
+          "maxHostVersionCode": null
+        }
+      ]
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-mopp",
+      "id": "mopp",
+      "name": "MOPP",
+      "description": "MOPP Wear OS plugin.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.mopp",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "assetPattern": "^WearTAK-Plugin-MOPP-.*\\.apk$",
+      "targets": [
+        {
+          "productId": "weartak-wearos",
+          "editionIds": [
+            "civ"
+          ],
+          "minHostVersionCode": 1,
+          "maxHostVersionCode": null
+        }
+      ]
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-gotenna",
+      "id": "gotenna",
+      "name": "goTenna",
+      "description": "WearTAK goTenna integration plugin.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.gotenna",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "assetPattern": "^WearTAK-Plugin-goTenna-.*\\.apk$",
+      "targets": [
+        {
+          "productId": "weartak-wearos",
+          "editionIds": [
+            "civ"
+          ],
+          "minHostVersionCode": 1,
+          "maxHostVersionCode": null
+        }
+      ]
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-sextant",
+      "id": "sextant",
+      "name": "Sextant",
+      "description": "WearTAK Wi-Fi mapping and triangulation plugin.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.sextant",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "assetPattern": "^WearTAK-Plugin-Sextant-.*\\.apk$",
+      "targets": [
+        {
+          "productId": "weartak-wearos",
+          "editionIds": [
+            "civ"
+          ],
+          "minHostVersionCode": 1,
+          "maxHostVersionCode": null
+        }
+      ]
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-lace",
+      "id": "lace",
+      "name": "LACE",
+      "description": "WearTAK LACE plugin.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.lace",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "assetPattern": "^WearTAK-Plugin-LACE-.*\\.apk$",
+      "targets": [
+        {
+          "productId": "weartak-wearos",
+          "editionIds": [
+            "civ"
+          ],
+          "minHostVersionCode": 1,
+          "maxHostVersionCode": null
+        }
+      ]
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-aster",
+      "id": "aster",
+      "name": "Aster",
+      "description": "WearTAK Aster evaluation plugin.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.aster",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "assetPattern": "^WearTAK-Plugin-Aster-.*\\.apk$",
+      "targets": [
+        {
+          "productId": "weartak-wearos",
+          "editionIds": [
+            "civ",
+            "mil"
+          ],
+          "minHostVersionCode": 1,
+          "maxHostVersionCode": null
+        },
+        {
+          "productId": "weartak-tracker",
+          "editionIds": [
+            "civ",
+            "mil"
+          ],
+          "minHostVersionCode": 1,
+          "maxHostVersionCode": null
+        }
+      ]
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-dart",
+      "id": "dart",
+      "name": "Dart",
+      "description": "WearTAK Dart plugin.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.dart",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "assetPattern": "^WearTAK-Plugin-Dart-.*\\.apk$",
+      "targets": [
+        {
+          "productId": "weartak-wearos",
+          "editionIds": [
+            "civ"
+          ],
+          "minHostVersionCode": 1,
+          "maxHostVersionCode": null
+        }
+      ]
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-ditto",
+      "id": "ditto",
+      "name": "Ditto",
+      "description": "Inactive development scaffold; Ditto mesh functionality is not implemented.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.ditto",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "assetPattern": "^WearTAK-Plugin-Ditto-.*\\.apk$",
+      "targets": [
+        {
+          "productId": "weartak-wearos",
+          "editionIds": [
+            "civ"
+          ],
+          "minHostVersionCode": 1,
+          "maxHostVersionCode": null
+        }
+      ]
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-falcon",
+      "id": "falcon",
+      "name": "Falcon",
+      "description": "UAS acoustic detection, disabled by default; requires host-provided SDK v3 mono PCM16 audio at 44,100 Hz.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.falcon",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "assetPattern": "^WearTAK-Plugin-Falcon-.*\\.apk$",
+      "targets": [
+        {
+          "productId": "weartak-wearos",
+          "editionIds": [
+            "civ"
+          ],
+          "minHostVersionCode": 1,
+          "maxHostVersionCode": null
+        }
+      ]
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-crm",
+      "id": "crm",
+      "name": "CRM",
+      "description": "WearTAK CRM plugin.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.crm",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "assetPattern": "^WearTAK-Plugin-CRM-.*\\.apk$",
+      "targets": [
+        {
+          "productId": "weartak-wearos",
+          "editionIds": [
+            "civ"
+          ],
+          "minHostVersionCode": 1,
+          "maxHostVersionCode": null
+        }
+      ]
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-somewear",
+      "id": "somewear",
+      "name": "Somewear",
+      "description": "WearTAK Somewear integration plugin.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.somewearlabs",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "assetPattern": "^WearTAK-Plugin-Somewear-.*\\.apk$",
+      "targets": [
+        {
+          "productId": "weartak-wearos",
+          "editionIds": [
+            "civ"
+          ],
+          "minHostVersionCode": 1,
+          "maxHostVersionCode": null
+        }
+      ]
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-lattice",
+      "id": "lattice",
+      "name": "Lattice",
+      "description": "WearTAK Lattice plugin.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.lattice",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "assetPattern": "^WearTAK-Plugin-Lattice-.*\\.apk$",
+      "targets": [
+        {
+          "productId": "weartak-wearos",
+          "editionIds": [
+            "civ"
+          ],
+          "minHostVersionCode": 1,
+          "maxHostVersionCode": null
+        }
+      ]
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-nearby-drop",
+      "id": "nearby-drop",
+      "name": "Nearby Drop",
+      "description": "Experimental watch-to-watch PKCS12 and server-package transfer. Physical transfer and server export are unverified; screenshots are not blocked.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.nearbydrop",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "assetPattern": "^WearTAK-Plugin-Nearby-Drop-.*\\.apk$",
+      "targets": [
+        {
+          "productId": "weartak-wearos",
+          "editionIds": [
+            "civ"
+          ],
+          "minHostVersionCode": 1,
+          "maxHostVersionCode": null
+        }
+      ]
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-omniblast",
+      "id": "omniblast",
+      "name": "OmniBlast",
+      "description": "WearTAK OmniBlast plugin.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.omniblast",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "assetPattern": "^WearTAK-Plugin-OmniBlast-.*\\.apk$",
+      "targets": [
+        {
+          "productId": "weartak-wearos",
+          "editionIds": [
+            "civ"
+          ],
+          "minHostVersionCode": 1,
+          "maxHostVersionCode": null
+        }
+      ]
+    }
+  ],
+  "pendingRepositories": [
+    "aegorsuch/weartak-plugin-hail"
+  ]
+}

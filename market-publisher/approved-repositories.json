@@ -26,7 +26,7 @@
       "hostUpdate": false,
       "packageName": "com.weartak.plugin.handler",
       "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
-      "minHostVersionCode": 5840000,
+      "minHostVersionCode": 1,
       "maxHostVersionCode": null,
       "assetPattern": "^WearTAK-Plugin-Handler-.*\\.apk$"
     },
@@ -41,7 +41,7 @@
       "hostUpdate": false,
       "packageName": "com.aitech.weartak.openvpn",
       "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
-      "minHostVersionCode": 5840000,
+      "minHostVersionCode": 1,
       "maxHostVersionCode": null,
       "assetPattern": "^WearTAK-Plugin-OpenVPN-.*\\.apk$"
     },
@@ -56,7 +56,7 @@
       "hostUpdate": false,
       "packageName": "com.weartak.plugin.takcad",
       "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
-      "minHostVersionCode": 5840000,
+      "minHostVersionCode": 1,
       "maxHostVersionCode": null,
       "assetPattern": "^WearTAK-Plugin-TAK-CAD-.*\\.apk$"
     },
@@ -71,7 +71,7 @@
       "hostUpdate": false,
       "packageName": "com.weartak.plugin.mopp",
       "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
-      "minHostVersionCode": 5840000,
+      "minHostVersionCode": 1,
       "maxHostVersionCode": null,
       "assetPattern": "^WearTAK-Plugin-MOPP-.*\\.apk$"
     },
@@ -86,7 +86,7 @@
       "hostUpdate": false,
       "packageName": "com.weartak.plugin.gotenna",
       "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
-      "minHostVersionCode": 5840000,
+      "minHostVersionCode": 1,
       "maxHostVersionCode": null,
       "assetPattern": "^WearTAK-Plugin-goTenna-.*\\.apk$"
     },
@@ -101,7 +101,7 @@
       "hostUpdate": false,
       "packageName": "com.weartak.plugin.sextant",
       "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
-      "minHostVersionCode": 5840000,
+      "minHostVersionCode": 1,
       "maxHostVersionCode": null,
       "assetPattern": "^WearTAK-Plugin-Sextant-.*\\.apk$"
     },
@@ -116,7 +116,7 @@
       "hostUpdate": false,
       "packageName": "com.weartak.plugin.lace",
       "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
-      "minHostVersionCode": 5840000,
+      "minHostVersionCode": 1,
       "maxHostVersionCode": null,
       "assetPattern": "^WearTAK-Plugin-LACE-.*\\.apk$"
     },
@@ -131,7 +131,7 @@
       "hostUpdate": false,
       "packageName": "com.weartak.plugin.aster",
       "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
-      "minHostVersionCode": 5840000,
+      "minHostVersionCode": 1,
       "maxHostVersionCode": null,
       "assetPattern": "^WearTAK-Plugin-Aster-.*\\.apk$"
     },
@@ -146,7 +146,7 @@
       "hostUpdate": false,
       "packageName": "com.weartak.plugin.dart",
       "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
-      "minHostVersionCode": 5840000,
+      "minHostVersionCode": 1,
       "maxHostVersionCode": null,
       "assetPattern": "^WearTAK-Plugin-Dart-.*\\.apk$"
     },
@@ -155,13 +155,13 @@
       "repo": "weartak-plugin-ditto",
       "id": "ditto",
       "name": "Ditto",
-      "description": "WearTAK Ditto transport plugin.",
+      "description": "Inactive development scaffold; Ditto mesh functionality is not implemented.",
       "publisher": "aegorsuch",
       "publisherType": "community",
       "hostUpdate": false,
       "packageName": "com.weartak.plugin.ditto",
       "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
-      "minHostVersionCode": 5840000,
+      "minHostVersionCode": 1,
       "maxHostVersionCode": null,
       "assetPattern": "^WearTAK-Plugin-Ditto-.*\\.apk$"
     },
@@ -176,7 +176,7 @@
       "hostUpdate": false,
       "packageName": "com.weartak.plugin.falcon",
       "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
-      "minHostVersionCode": 5840776,
+      "minHostVersionCode": 1,
       "maxHostVersionCode": null,
       "assetPattern": "^WearTAK-Plugin-Falcon-.*\\.apk$"
     },
@@ -191,7 +191,7 @@
       "hostUpdate": false,
       "packageName": "com.weartak.plugin.crm",
       "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
-      "minHostVersionCode": 5840911,
+      "minHostVersionCode": 1,
       "maxHostVersionCode": null,
       "assetPattern": "^WearTAK-Plugin-CRM-.*\\.apk$"
     },
@@ -206,7 +206,7 @@
       "hostUpdate": false,
       "packageName": "com.weartak.plugin.somewearlabs",
       "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
-      "minHostVersionCode": 5840000,
+      "minHostVersionCode": 1,
       "maxHostVersionCode": null,
       "assetPattern": "^WearTAK-Plugin-Somewear-.*\\.apk$"
     },
@@ -221,7 +221,7 @@
       "hostUpdate": false,
       "packageName": "com.weartak.plugin.lattice",
       "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
-      "minHostVersionCode": 5840000,
+      "minHostVersionCode": 1,
       "maxHostVersionCode": null,
       "assetPattern": "^WearTAK-Plugin-Lattice-.*\\.apk$"
     },
@@ -236,9 +236,24 @@
       "hostUpdate": false,
       "packageName": "com.weartak.plugin.nearbydrop",
       "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
-      "minHostVersionCode": 5901012,
-      "maxHostVersionCode": 5901012,
+      "minHostVersionCode": 1,
+      "maxHostVersionCode": null,
       "assetPattern": "^WearTAK-Plugin-Nearby-Drop-.*\\.apk$"
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-omniblast",
+      "id": "omniblast",
+      "name": "OmniBlast",
+      "description": "WearTAK OmniBlast plugin.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.omniblast",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "minHostVersionCode": 1,
+      "maxHostVersionCode": null,
+      "assetPattern": "^WearTAK-Plugin-OmniBlast-.*\\.apk$"
     }
   ],
   "pendingRepositories": [
