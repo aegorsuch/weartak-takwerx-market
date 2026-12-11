@@ -18,7 +18,7 @@ const MAX_CATALOG_BYTES = 512 * 1024;
 const MAX_PROVENANCE_BYTES = 128 * 1024;
 const MAX_PLUGINS = 200;
 const DEV_CATALOG_URL = "https://aegorsuch.github.io/weartak-takwerx-market/catalog.json";
-const DEV_PROVENANCE_PREFIX = Buffer.from("WEARTAK-DEV-PROVENANCE-V3\0", "utf8");
+const DEV_PROVENANCE_PREFIX = Buffer.from("WEARTAK-DEV-PROVENANCE\0", "utf8");
 const DEV_HOST_PROFILE = {
   repository: "aegorsuch/weartak-wearos",
   packageName: "com.weartak.wearos.dev",
@@ -354,15 +354,8 @@ function validateSource(source, target, schemaVersion) {
           typeof source.provenancePublicKey !== "string" ||
           !source.provenancePublicKey ||
           !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(source.provenancePublicKey) ||
-          typeof source.provenanceAssetPattern !== "string" ||
-          !source.provenanceAssetPattern ||
-          source.provenanceAssetPattern.length > 200) {
+          Object.hasOwn(source, "provenanceAssetPattern")) {
         throw new Error("WearTAK Dev host approval requires pinned package, signer, local provenance key and release.");
-      }
-      try {
-        new RegExp(source.provenanceAssetPattern);
-      } catch {
-        throw new Error("WearTAK Dev host approval has an invalid provenance asset pattern.");
       }
     } else if (typeof source.releaseTag !== "string" ||
         !/^dev-[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/.test(source.releaseTag) ||
@@ -378,9 +371,21 @@ function validateSource(source, target, schemaVersion) {
     throw new Error(`Approved repository '${source.repo}' has invalid publisher policy.`);
   }
   if (target === "wearos-dev" && !source.hostUpdate &&
-      source.maxHostVersionCode !== null) {
+      (source.minHostVersionCode !== 1 || source.maxHostVersionCode !== null)) {
     throw new Error(
-      `Dev plugin '${source.repo}' must use an unbounded maximum host version.`,
+      `Dev plugin '${source.repo}' must support all Dev host versions.`,
+    );
+  }
+  const wearOsPluginRange = !source.hostUpdate &&
+    (target === "wearos" ? source
+      : target === "shared"
+        ? source.targets.find((item) => item.productId === "weartak-wearos")
+        : null);
+  if (wearOsPluginRange &&
+      (wearOsPluginRange.minHostVersionCode !== 1 ||
+        wearOsPluginRange.maxHostVersionCode !== null)) {
+    throw new Error(
+      `WearOS plugin '${source.repo}' must support all Release host versions.`,
     );
   }
   if (source.hostUpdate) {
@@ -465,9 +470,10 @@ function hasExactKeys(value, keys) {
 }
 
 async function verifyDevHostProvenance(source, release, fetchImpl) {
-  const pattern = new RegExp(source.provenanceAssetPattern, "i");
-  const manifests = (release.assets || []).filter((asset) => pattern.test(asset.name));
-  if (manifests.length !== 1 || !manifests[0].name.toLowerCase().endsWith(".json")) {
+  const jsonAssets = (release.assets || [])
+    .filter((asset) => asset.name.toLowerCase().endsWith(".json"));
+  const manifests = jsonAssets.filter((asset) => asset.name === "provenance.json");
+  if (manifests.length !== 1 || jsonAssets.length !== 1) {
     throw new Error("WearTAK Dev release must have exactly one signed provenance manifest.");
   }
   const manifestAsset = manifests[0];
@@ -501,8 +507,7 @@ async function verifyDevHostProvenance(source, release, fetchImpl) {
   let publicKey;
   try {
     envelope = JSON.parse(manifestBytes.toString("utf8"));
-    if (!hasExactKeys(envelope, ["schemaVersion", "algorithm", "payload", "signature"]) ||
-        envelope.schemaVersion !== 3 || envelope.algorithm !== "SHA256withRSA") {
+    if (!hasExactKeys(envelope, ["payload", "signature"])) {
       throw new Error("Unsupported envelope.");
     }
     payloadBytes = decodeBase64(envelope.payload, "Provenance payload");
@@ -531,7 +536,6 @@ async function verifyDevHostProvenance(source, release, fetchImpl) {
     throw new Error("WearTAK Dev provenance payload is invalid JSON.");
   }
   const payloadKeys = [
-    "schemaVersion",
     "repository",
     "sourceCommit",
     "releaseTag",
@@ -546,7 +550,6 @@ async function verifyDevHostProvenance(source, release, fetchImpl) {
     "apks",
   ];
   if (!hasExactKeys(payload, payloadKeys) ||
-      payload.schemaVersion !== 3 ||
       payload.repository !== DEV_HOST_PROFILE.repository ||
       !/^[0-9a-f]{40,64}$/.test(payload.sourceCommit || "") ||
       payload.releaseTag !== DEV_HOST_PROFILE.releaseTag ||
@@ -576,7 +579,8 @@ async function verifyDevHostProvenance(source, release, fetchImpl) {
         !/^[0-9a-f]{64}$/.test(artifact.sha256 || "") ||
         !Array.isArray(artifact.abis) ||
         artifact.abis.some((abi) => typeof abi !== "string") ||
-        new Set(artifact.abis).size !== artifact.abis.length) {
+        new Set(artifact.abis).size !== artifact.abis.length ||
+        JSON.stringify(artifact.abis) !== JSON.stringify([...artifact.abis].sort())) {
       throw new Error("WearTAK Dev provenance APK records are invalid.");
     }
     records.set(artifact.role, artifact);
@@ -591,7 +595,7 @@ async function verifyDevHostProvenance(source, release, fetchImpl) {
       emulator.filename !== `${prefix}-x86_64.apk` ||
       !DEV_HOST_PROFILE.requiredAbis.every((abi) => universalAbis.includes(abi)) ||
       emulatorAbis.length !== 1 || emulatorAbis[0] !== "x86_64" ||
-      manifestAsset.name !== `${prefix}-provenance-v3.json` ||
+      manifestAsset.name !== "provenance.json" ||
       releaseApks.length !== 2) {
     throw new Error("WearTAK Dev provenance artifact roles, names or ABIs are invalid.");
   }

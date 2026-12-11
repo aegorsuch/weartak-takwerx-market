@@ -33,7 +33,7 @@ function source(overrides = {}) {
     hostUpdate: false,
     packageName: "org.example.plugin",
     expectedSignerSha256: "a".repeat(64),
-    minHostVersionCode: 5840000,
+    minHostVersionCode: 1,
     maxHostVersionCode: null,
     assetPattern: "^WearTAK-Plugin-Example-.*\\.apk$",
     ...overrides,
@@ -109,7 +109,7 @@ test("builds entries only from stable APK assets and uses verified metadata", as
     packageName: "org.example.plugin",
     versionName: "1.2.0",
     versionCode: 12,
-    minHostVersionCode: 5840000,
+    minHostVersionCode: 1,
     maxHostVersionCode: null,
     apkUrl: assets[0].browser_download_url,
     apkSha256: "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81",
@@ -176,6 +176,19 @@ test("rejects malformed or ambiguous shared targets before network access", asyn
       schemaVersion: 2, catalogTarget: "shared", repositories: [sharedSource({ targets })],
     }, { target: "shared", fetchImpl: async () => assert.fail("Invalid metadata must not reach network.") }),
     /invalid targets/);
+  }
+  for (const wearosRange of [
+    { productId: "weartak-wearos", editionIds: ["civ", "mil"], minHostVersionCode: 2, maxHostVersionCode: null },
+    { productId: "weartak-wearos", editionIds: ["civ", "mil"], minHostVersionCode: 1, maxHostVersionCode: 10 },
+  ]) {
+    const bounded = sharedSource();
+    bounded.targets[0] = wearosRange;
+    await assert.rejects(buildCatalog({
+      schemaVersion: 2, catalogTarget: "shared", repositories: [bounded],
+    }, {
+      target: "shared",
+      fetchImpl: async () => assert.fail("Invalid compatibility must fail before network access."),
+    }), /must support all Release host versions/);
   }
   for (const field of ["minHostVersionCode", "maxHostVersionCode", "productIds", "editionIds", "hostVersionRanges"]) {
     await assert.rejects(buildCatalog({
@@ -505,7 +518,7 @@ test("publishes the approved Ditto scaffold for WearOS", async () => {
   assert.equal(entry.description, "WearTAK Ditto transport plugin.");
   assert.equal(entry.versionCode, 5840017);
   assert.equal(entry.versionName, "5.8.4-p17+029ce5af");
-  assert.equal(entry.minHostVersionCode, 5840000);
+  assert.equal(entry.minHostVersionCode, 1);
   assert.equal(entry.maxHostVersionCode, null);
 });
 
@@ -537,11 +550,11 @@ test("publishes the approved Falcon release for WearOS with audio requirements",
   assert.equal(entry.description, "UAS acoustic detection, disabled by default; requires host-provided SDK v3 mono PCM16 audio at 44,100 Hz.");
   assert.equal(entry.versionCode, 5840009);
   assert.equal(entry.versionName, "5.8.4-p9+8d81170d");
-  assert.equal(entry.minHostVersionCode, 5840776);
+  assert.equal(entry.minHostVersionCode, 1);
   assert.equal(entry.maxHostVersionCode, null);
 });
 
-test("publishes Nearby Drop with a p1012-only host range", async () => {
+test("publishes Nearby Drop without same-track host-version bounds", async () => {
   const config = JSON.parse(await readFile(
     new URL("../approved-repositories.json", import.meta.url), "utf8",
   ));
@@ -568,8 +581,8 @@ test("publishes Nearby Drop with a p1012-only host range", async () => {
   const [entry] = (await buildCatalog(input, options)).plugins;
   assert.equal(entry.packageName, "com.weartak.plugin.nearbydrop");
   assert.equal(entry.versionCode, 5900038);
-  assert.equal(entry.minHostVersionCode, 5901012);
-  assert.equal(entry.maxHostVersionCode, 5901012);
+  assert.equal(entry.minHostVersionCode, 1);
+  assert.equal(entry.maxHostVersionCode, null);
 
   for (const [field, value, error] of [
     ["packageName", "com.example.wrong", /package mismatch/],
@@ -579,6 +592,27 @@ test("publishes Nearby Drop with a p1012-only host range", async () => {
       ...options,
       inspect: async () => ({ ...await options.inspect(), [field]: value }),
     }), error);
+  }
+});
+
+test("requires Release WearOS plugins to support every Release host version", async () => {
+  const config = JSON.parse(await readFile(
+    new URL("../approved-repositories.json", import.meta.url), "utf8",
+  ));
+  const plugins = config.repositories.filter((entry) => !entry.hostUpdate);
+  assert.ok(plugins.length > 0);
+  assert.ok(plugins.every((entry) =>
+    entry.minHostVersionCode === 1 && entry.maxHostVersionCode === null));
+
+  const fetchImpl = async () => assert.fail("Invalid compatibility must fail before network access.");
+  for (const invalid of [
+    { ...plugins[0], minHostVersionCode: 2 },
+    { ...plugins[0], maxHostVersionCode: 10 },
+  ]) {
+    await assert.rejects(buildCatalog({
+      ...config,
+      repositories: [invalid],
+    }, { target: "wearos", fetchImpl }), /must support all Release host versions/);
   }
 });
 

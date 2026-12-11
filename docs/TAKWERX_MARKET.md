@@ -74,6 +74,14 @@ relying on client-side filtering. Cache reuse fetches and signature-verifies
 only the selected target's previous catalog. Signed envelope and payload
 schema remain unchanged for these v1 targets.
 
+## WearOS Release catalog
+
+Release plugins declare `minHostVersionCode: 1` and
+`maxHostVersionCode: null`, so the catalog does not impose plugin-specific
+version limits within the Release track. This compatibility policy does not
+prove that every plugin works with every host build; plugin-specific runtime
+requirements and verification status remain documented with each approval.
+
 ## WearOS Dev catalog
 
 `MARKET_CATALOG_TARGET=wearos-dev` uses the reviewed
@@ -81,14 +89,14 @@ schema remain unchanged for these v1 targets.
 `https://aegorsuch.github.io/weartak-takwerx-market/catalog.json`. Dev and
 Release catalogs use separate signing keys, host packages and approval
 tracks. Community plugins must be published GitHub prereleases with pinned
-APK digests, packages and signers. Their meaningful minimum host versions
-remain enforced; `maxHostVersionCode` must be `null`, so arbitrary upper
-version ceilings cannot block later Dev hosts. This does not claim that every
-future host build is runtime-compatible.
+APK digests, packages and signers. Each declares
+`minHostVersionCode: 1` and `maxHostVersionCode: null`; catalog policy does not
+impose plugin-specific version limits within the Dev track. This does not
+prove that every plugin works with every host build.
 
 No Dev host self-update is currently approved in the published catalog. The
 public `WearTAK-Dev` release has only ABI-specific APKs, not the required
-versionCode-bound universal APK and RSA-3072+ signed v3 provenance manifest.
+versionCode-bound universal APK and RSA-3072+ signed `provenance.json` manifest.
 Do not publish or select those older APKs as a host update. A future host
 release must bind the full source commit, local build/tool versions,
 package/version/signer, APK hashes, roles and ABIs; the catalog APK must
@@ -97,6 +105,13 @@ artifact. The publisher verifies manifest signature, asset URLs and digests,
 APK package/version/signer/ABIs, host identity and monotonic version floor,
 and rejects host releases below any included plugin's minimum. Keep
 provenance, APK and catalog signing keys distinct.
+
+The exact release asset name is `provenance.json`, shared by both APK assets.
+Its envelope contains only base64 `payload` and `signature`; the compact UTF-8
+payload is signed as `WEARTAK-DEV-PROVENANCE\0 || payloadBytes` with RSA
+PKCS#1 v1.5 and SHA-256. Payload pins source, build, host package/version/
+signer, plus both APK names, hashes, roles and sorted ABIs. The provenance key
+is pinned separately from APK and catalog signing keys.
 
 All seven approved plugins connected on emulator WearTAK Dev host code 592 in
 a startup/discovery/binding test. This is not evidence of full plugin
@@ -114,10 +129,8 @@ Pages for the Dev market repository is separate from the caller-owned WearOS
 Pages site, so Dev deployments do not replace either WearOS feed.
 
 The live feed must still be checked after deployment: source approvals and
-successful local tests do not publish catalog content. Before this update is
-deployed, the live feed has seven plugins capped at host code 590 and no host
-update entry. Configure or update the Dev host only after verifying the
-published URL, signature, and host settings.
+successful local tests do not publish catalog content. Configure or update the
+Dev host only after verifying the published URL, signature, and host settings.
 
 ## Shared schema v2 (local generation only)
 
@@ -131,9 +144,10 @@ but replaces v1 host-version fields with `targets`. Each target has exactly
 Products are `weartak-wearos` or `weartak-tracker`, with at most one target per
 product. Editions are nonempty, unique selections of `civ` and `mil`; bounds
 are positive safe integer minimums and either null or an integer maximum at
-least as large as the minimum. Record only reviewed compatibility; never infer
-it from the existing v1 approvals. Host updates must target only their own
-product and retain the existing host identity and signer rules.
+least as large as the minimum. WearOS plugin targets use minimum 1 and null
+maximum to avoid catalog-imposed version limits within the Release track.
+Tracker-specific bounds remain independent. Host updates must target only
+their own product and retain the existing host identity and signer rules.
 
 Use the existing signing key and matching public key through
 `MARKET_CATALOG_SIGNING_KEY` and `MARKET_CATALOG_PUBLIC_KEY`. Local output
