@@ -1,0 +1,104 @@
+name: Publish WearTAK Dev catalog
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-dev-market-catalog.yml"
+      - "market-publisher/**"
+  pull_request:
+    paths:
+      - ".github/workflows/publish-dev-market-catalog.yml"
+      - "market-publisher/**"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          persist-credentials: false
+      - name: Test publisher
+        run: node --test market-publisher/tests/*.test.mjs
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'aegorsuch/weartak-takwerx-market'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: weartak-dev-catalog-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages-dev
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install Android APK inspection tools
+        shell: bash
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$sdkmanager" ]]; then
+            echo "Android SDK command-line tools are unavailable." >&2
+            exit 1
+          fi
+          python3 -c 'import subprocess,sys; result=subprocess.run([sys.argv[1],"--licenses"],input=b"y\n"*100,stdout=subprocess.DEVNULL); sys.exit(result.returncode)' "$sdkmanager"
+          "$sdkmanager" "build-tools;35.0.0"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+
+      - name: Build signed Dev catalog
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MARKET_CATALOG_TARGET: wearos-dev
+          MARKET_APPROVED_REPOSITORIES: market-publisher/approved-dev-repositories.json
+          MARKET_CATALOG_SIGNING_KEY: ${{ secrets.DEV_MARKET_CATALOG_SIGNING_KEY }}
+          MARKET_CATALOG_PUBLIC_KEY: ${{ vars.DEV_MARKET_CATALOG_PUBLIC_KEY }}
+          MARKET_OUTPUT_DIR: ${{ github.workspace }}/dev-site
+        run: node market-publisher/publish_catalog.mjs
+
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: dev-site
+
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+
+      - name: Verify published Dev catalog
+        env:
+          DEV_MARKET_CATALOG_PUBLIC_KEY: ${{ vars.DEV_MARKET_CATALOG_PUBLIC_KEY }}
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import { readFile } from "node:fs/promises";
+          import { createPublicKey, verify } from "node:crypto";
+          const url = "https://aegorsuch.github.io/weartak-takwerx-market/catalog.json";
+          const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
+          if (!response.ok) throw new Error(`Dev catalog returned HTTP ${response.status}.`);
+          const bytes = Buffer.from(await response.arrayBuffer());
+          const expected = await readFile("dev-site/catalog.json");
+          if (!bytes.equals(expected)) throw new Error("Published Dev catalog differs from generated artifact.");
+          const envelope = JSON.parse(bytes.toString("utf8"));
+          const key = createPublicKey({
+            key: Buffer.from(process.env.DEV_MARKET_CATALOG_PUBLIC_KEY, "base64"),
+            format: "der",
+            type: "spki",
+          });
+          if (!verify(null, Buffer.from(envelope.payload, "base64"), key,
+              Buffer.from(envelope.signature, "base64"))) {
+            throw new Error("Published Dev catalog signature is invalid.");
+          }
+          console.log(`Verified ${url}`);
+          JS

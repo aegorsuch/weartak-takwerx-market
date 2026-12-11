@@ -1,4 +1,6 @@
 /market-publisher/site/
+/market-publisher/tracker-site/
+/market-publisher/wearos-dev-site/
 /node_modules/
 *.pem
 *.key

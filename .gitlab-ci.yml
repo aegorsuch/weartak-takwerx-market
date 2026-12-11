@@ -15,4 +15,4 @@ validate_publisher:
     - node --version
     - |
       node -e "JSON.parse(require('fs').readFileSync('market-publisher/approved-repositories.json','utf8')); console.log('approved-repositories.json valid JSON')"
-    - node --test market-publisher/tests/publish_catalog.test.mjs
+    - node --test market-publisher/tests/*.test.mjs
