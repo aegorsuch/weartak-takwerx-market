@@ -15,6 +15,13 @@ checks HTTPS redirects and download limits, computes SHA-256 digests, and
 signs the catalog with Ed25519. It reuses unchanged entries only from the
 previous catalog after verifying that catalog's signature.
 
+OmniBlast's production approval is limited to WearTAK host version code
+`5901229`: service discovery and binding were verified on that host with
+OmniBlast `5.9.0-p7+de6b9a0e` (version code `5900007`, APK SHA-256
+`f553be35d5732edc17e60dbdbc45801445d687f5fbe10f7ac39ca7193978de9b`).
+Bluetooth-dependent feature behavior has not been verified. Expand the bounds
+only after testing additional host versions.
+
 ## Host package transition
 
 The approved stable host is `com.weartak.wearos`, signed by the production

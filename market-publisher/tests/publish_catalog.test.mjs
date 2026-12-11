@@ -257,6 +257,51 @@ test("publishes Nearby Drop with a p1012-only host range", async () => {
   }
 });
 
+test("publishes production OmniBlast only for the tested p1229 host", async () => {
+  const config = JSON.parse(await readFile(
+    new URL("../approved-repositories.json", import.meta.url), "utf8",
+  ));
+  const matches = config.repositories.filter((entry) => entry.id === "omniblast");
+  assert.equal(matches.length, 1);
+  assert.equal(config.pendingRepositories.includes("aegorsuch/weartak-plugin-omniblast"), false);
+  const name = "WearTAK-Plugin-OmniBlast-5.9.0-p7.apk";
+  const asset = {
+    name,
+    size: 3,
+    browser_download_url: `https://github.com/aegorsuch/weartak-plugin-omniblast/releases/download/TAK.gov-Forge-CI-CD-Pipeline-Release/${name}`,
+  };
+  const metadata = {
+    packageName: "com.weartak.plugin.omniblast",
+    versionName: "5.9.0-p7+de6b9a0e",
+    versionCode: 5900007,
+    signerSha256: "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+  };
+  const input = { schemaVersion: 1, repositories: matches };
+  const options = {
+    fetchImpl: fetchForRelease([asset], { assetBytes: new Map([[name, Buffer.from("apk")]]) }),
+    inspect: async () => metadata,
+  };
+  const [entry] = (await buildCatalog(input, options)).plugins;
+  assert.equal(entry.packageName, metadata.packageName);
+  assert.equal(entry.signerSha256, metadata.signerSha256);
+  assert.equal(entry.versionCode, 5900007);
+  assert.equal(entry.apkUrl, asset.browser_download_url);
+  assert.equal(entry.minHostVersionCode, 5901229);
+  assert.equal(entry.maxHostVersionCode, 5901229);
+  for (const [field, value, error] of [
+    ["packageName", "com.weartak.plugin.omniblast.dev", /package mismatch/],
+    ["signerSha256", "a".repeat(64), /signer mismatch/],
+  ]) {
+    await assert.rejects(buildCatalog(input, {
+      ...options, inspect: async () => ({ ...metadata, [field]: value }),
+    }), error);
+  }
+  const devName = "WearTAK-Plugin-OmniBlast-Dev-5.9.0-p7.apk";
+  await assert.rejects(buildCatalog(input, {
+    fetchImpl: fetchForRelease([{ ...asset, name: devName }]),
+  }), /no matching APK/);
+});
+
 test("reuses unchanged approved release metadata without downloading APK again", async () => {
   const assets = [{
     id: 17,
