@@ -1,11 +1,10 @@
 # TAKwerx Market catalog publisher
 
 This repository owns publisher code and reusable workflows; it does not
-deploy Release or Dev content by itself. The current Release client feed is
-`https://aegorsuch.github.io/weartak-wearos/stable/catalog.json` (the existing
-`/stable/` path is retained for compatibility). The separate root
-`https://aegorsuch.github.io/weartak-wearos/catalog.json` feed is not the active
-Release self-update feed.
+change the active WearTAK mirror by itself. WearOS publishes two signed feeds
+to its existing Pages site: root `catalog.json` remains the plugin feed
+already trusted by watches, while `stable/catalog.json` includes the approved
+WearTAK host update.
 
 The publisher reads only reviewed entries in
 [`market-publisher/approved-repositories.json`](../market-publisher/approved-repositories.json).
@@ -23,18 +22,16 @@ Failures still stop publication without retries.
 ## Host display metadata
 
 The approved WearOS host entry uses display name `WearTAK-WearOS`. Its
-identity remains `id: weartak`, `packageName: com.aitech.weartak_civ`,
+identity remains `id: weartak`, `packageName: com.weartak.wearos`,
 `publisherType: official`, and `hostUpdate: true`, sourced from
 `aegorsuch/weartak-wearos`. The publisher attribution remains `WearTAK`.
 Clients may hide redundant host-row attribution after validating the host
 identity; the signed catalog retains that attribution.
 
-The current Release client feed at `/stable/catalog.json` instead contains
-the official `com.weartak.wearos` host package. The reusable `wearos` target
-below still publishes the separate root `catalog.json` and has legacy
-`com.aitech.weartak_civ` approval metadata. Do not repoint or deploy that
-target as the Release client feed without a reviewed artifact-preservation
-and caller migration plan.
+The stable feed at `/stable/catalog.json` contains the official
+`com.weartak.wearos` host package. The root feed excludes the host and retains
+the plugin catalog already trusted by watches. Both feeds are published
+together by the reusable `wearos` target.
 
 Tracker is approved only in
 [`approved-tracker-repositories.json`](../market-publisher/approved-tracker-repositories.json),
@@ -60,14 +57,16 @@ its own approval file and previous signed catalog URL:
 
 | Target | Deployment caller | Catalog URL |
 | --- | --- | --- |
-| `wearos` | `aegorsuch/weartak-wearos` | `https://aegorsuch.github.io/weartak-wearos/catalog.json` (legacy root feed) |
+| `wearos` | `aegorsuch/weartak-wearos` | `https://aegorsuch.github.io/weartak-wearos/catalog.json` (plugins); `https://aegorsuch.github.io/weartak-wearos/stable/catalog.json` (host + plugins) |
 | `tracker` | `aegorsuch/weartak-tracker` | `https://aegorsuch.github.io/weartak-tracker/catalog.json` (planned; not activated) |
 
-Both use `catalog.json` within separate caller-owned Pages sites. The
-workflow rejects a caller/target mismatch before checking out publisher code
-or using the signing key. Never deploy both targets to the same Pages site:
-a Pages deployment replaces that site's artifact. The existing WearOS
-caller needs no new input. Local output defaults are separate as well:
+WearOS root and stable feeds are written in one artifact; cache reuse prefers
+the signature-verified stable feed and falls back to root only when stable is
+missing. Invalid signatures fail closed. Tracker uses its own caller-owned
+Pages site. The workflow rejects a caller/target mismatch before checking out
+publisher code or using the signing key. Never deploy different targets to
+the same Pages site: a Pages deployment replaces that site's artifact. Local
+output defaults are separate as well:
 `market-publisher/site` for WearOS and `market-publisher/tracker-site` for
 Tracker. Keep overrides via `MARKET_OUTPUT_DIR` separate.
 

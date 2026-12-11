@@ -11,7 +11,7 @@
       "publisher": "WearTAK",
       "publisherType": "official",
       "hostUpdate": true,
-      "packageName": "com.aitech.weartak_civ",
+      "packageName": "com.weartak.wearos",
       "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
       "assetPattern": "^WearTAK-[0-9].*\\.apk$",
       "targets": [

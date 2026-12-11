@@ -28,6 +28,20 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
+      - name: Validate catalog deployment target
+        env:
+          CATALOG_TARGET: ${{ inputs.catalog_target }}
+          CALLER_REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          case "$CATALOG_TARGET:$CALLER_REPOSITORY" in
+            wearos:aegorsuch/weartak-wearos|tracker:aegorsuch/weartak-tracker) ;;
+            *)
+              echo "Catalog target does not match its approved deployment repository." >&2
+              exit 1
+              ;;
+          esac
+
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
         with:
           repository: aegorsuch/weartak-takwerx-market
@@ -49,7 +63,7 @@ jobs:
       group: takwerx-market-catalog
       cancel-in-progress: false
     environment:
-      name: github-pages
+      name: github-pages-dual-feed
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Validate catalog deployment target

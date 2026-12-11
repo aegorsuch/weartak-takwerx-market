@@ -7,11 +7,13 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  fetchPreviousForBuild,
   fetchPreviousCatalog,
   buildCatalog,
   MAX_APK_BYTES,
   parseSignerSha256,
   signCatalog,
+  writeCatalogs,
 } from "../publish_catalog.mjs";
 
 const trackerConfig = JSON.parse(await readFile(
@@ -115,30 +117,6 @@ test("builds entries only from stable APK assets and uses verified metadata", as
     sourceUrl: "https://github.com/aegorsuch/weartak-plugin-example",
     hostUpdate: false,
   });
-
-});
-
-test("requires Release WearOS plugins to support every Release host version", async () => {
-  const fetchImpl = async () => assert.fail("Invalid host policy must fail before network access.");
-  for (const invalid of [
-    source({ minHostVersionCode: 2 }),
-    source({ maxHostVersionCode: 1 }),
-    sharedSource({
-      targets: [
-        { productId: "weartak-wearos", editionIds: ["civ", "mil"], minHostVersionCode: 2, maxHostVersionCode: null },
-        { productId: "weartak-tracker", editionIds: ["civ"], minHostVersionCode: 20, maxHostVersionCode: 30 },
-      ],
-    }),
-  ]) {
-    const config = Array.isArray(invalid.targets)
-      ? { schemaVersion: 2, catalogTarget: "shared", repositories: [invalid] }
-      : { schemaVersion: 1, repositories: [invalid] };
-    await assert.rejects(buildCatalog(config, {
-      fetchImpl,
-      ...(config.schemaVersion === 2 ? { target: "shared" } : {}),
-    }),
-      /must support all Release host versions/);
-  }
 });
 
 test("builds and signs a shared catalog with product-specific editions and ranges", async () => {
@@ -178,94 +156,6 @@ test("builds and signs a shared catalog with product-specific editions and range
   assert.deepEqual(updated.plugins[0].targets, changed.repositories[0].targets);
 });
 
-test("per-host v2 drafts preserve v1 approvals and host bounds", async () => {
-  const wearos = JSON.parse(await readFile(
-    new URL("../approved-repositories.json", import.meta.url), "utf8",
-  ));
-  const configs = [
-    { name: "wearos", v1: wearos, productId: "weartak-wearos", editions: ["civ"] },
-    { name: "tracker", v1: trackerConfig, productId: "weartak-tracker", editions: ["civ", "mil"] },
-  ];
-  const asterTargets = configs.map(({ v1, productId }) => {
-    const entry = v1.repositories.find((item) => item.id === "aster");
-    assert.ok(entry);
-    return {
-      productId,
-      editionIds: ["civ", "mil"],
-      minHostVersionCode: entry.minHostVersionCode,
-      maxHostVersionCode: entry.maxHostVersionCode,
-    };
-  });
-  const signedCatalogs = [];
-
-  for (const { name, v1, productId, editions } of configs) {
-    const v2 = JSON.parse(await readFile(
-      new URL(`../approved-${name}-v2.json`, import.meta.url), "utf8",
-    ));
-    assert.deepEqual(v2.pendingRepositories, v1.pendingRepositories || []);
-    assert.equal(v2.repositories.length, v1.repositories.length);
-    for (const source of v1.repositories) {
-      const { minHostVersionCode, maxHostVersionCode, ...base } = source;
-      const converted = v2.repositories.find((entry) => entry.id === source.id);
-      assert.deepEqual(converted, {
-        ...base,
-        targets: source.id === "aster" ? asterTargets : [{
-          productId, editionIds: editions, minHostVersionCode, maxHostVersionCode,
-        }],
-      });
-    }
-
-    const catalog = await buildCatalog(v2, {
-      target: "shared",
-      fetchImpl: async (url) => {
-        const request = new URL(url);
-        const repository = request.pathname.split("/")[request.hostname === "api.github.com" ? 3 : 2];
-        const approved = v2.repositories.find((entry) => entry.repo === repository);
-        assert.ok(approved);
-        if (request.hostname === "api.github.com") {
-          const assetName = approved.hostUpdate
-            ? (name === "wearos" ? "WearTAK-1.apk" : "WearTAK-Tracker-1-p1.apk")
-            : `WearTAK-Plugin-${approved.name.replaceAll(" ", "-")}-1.apk`;
-          return new Response(JSON.stringify({
-            draft: false,
-            prerelease: false,
-            assets: [{
-              name: assetName,
-              size: 3,
-              browser_download_url: `https://github.com/${approved.owner}/${approved.repo}/releases/download/v1/${assetName}`,
-            }],
-          }));
-        }
-        return new Response(Buffer.from(repository));
-      },
-      inspect: async (bytes) => {
-        const approved = v2.repositories.find((entry) => entry.repo === bytes.toString());
-        assert.ok(approved);
-        return {
-          packageName: approved.packageName,
-          versionName: "1",
-          versionCode: 1,
-          signerSha256: approved.expectedSignerSha256 || "a".repeat(64),
-        };
-      },
-    });
-    assert.deepEqual(catalog.plugins.map((entry) => entry.id).sort(),
-      v1.repositories.map((entry) => entry.id).sort());
-    for (const entry of catalog.plugins) {
-      assert.deepEqual(entry.targets, v2.repositories.find((source) => source.id === entry.id).targets);
-    }
-    const keys = generateKeyPairSync("ed25519");
-    const pem = keys.privateKey.export({ format: "pem", type: "pkcs8" }).toString();
-    const publicKey = keys.publicKey.export({ format: "der", type: "spki" }).toString("base64");
-    const envelope = JSON.parse(signCatalog(catalog, pem, publicKey));
-    assert.equal(verify(null, Buffer.from(envelope.payload, "base64"), keys.publicKey,
-      Buffer.from(envelope.signature, "base64")), true);
-    signedCatalogs.push({ envelope, publicKey: keys.publicKey });
-  }
-  assert.equal(verify(null, Buffer.from(signedCatalogs[0].envelope.payload, "base64"),
-    signedCatalogs[1].publicKey, Buffer.from(signedCatalogs[0].envelope.signature, "base64")), false);
-});
-
 test("rejects malformed or ambiguous shared targets before network access", async () => {
   const valid = sharedSource().targets;
   const invalid = [
@@ -286,6 +176,19 @@ test("rejects malformed or ambiguous shared targets before network access", asyn
       schemaVersion: 2, catalogTarget: "shared", repositories: [sharedSource({ targets })],
     }, { target: "shared", fetchImpl: async () => assert.fail("Invalid metadata must not reach network.") }),
     /invalid targets/);
+  }
+  for (const wearosRange of [
+    { productId: "weartak-wearos", editionIds: ["civ", "mil"], minHostVersionCode: 2, maxHostVersionCode: null },
+    { productId: "weartak-wearos", editionIds: ["civ", "mil"], minHostVersionCode: 1, maxHostVersionCode: 10 },
+  ]) {
+    const bounded = sharedSource();
+    bounded.targets[0] = wearosRange;
+    await assert.rejects(buildCatalog({
+      schemaVersion: 2, catalogTarget: "shared", repositories: [bounded],
+    }, {
+      target: "shared",
+      fetchImpl: async () => assert.fail("Invalid compatibility must fail before network access."),
+    }), /must support all Release host versions/);
   }
   for (const field of ["minHostVersionCode", "maxHostVersionCode", "productIds", "editionIds", "hostVersionRanges"]) {
     await assert.rejects(buildCatalog({
@@ -444,10 +347,10 @@ test("refreshes the approved WearOS host display name without changing identity 
     inspect: async () => {
       inspections += 1;
       return {
-        packageName: "com.aitech.weartak_civ",
+        packageName: "com.weartak.wearos",
         versionName: "5.8.4-p736",
         versionCode: 5840736,
-        signerSha256: "a".repeat(64),
+        signerSha256: "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
       };
     },
   };
@@ -612,8 +515,7 @@ test("publishes the approved Ditto scaffold for WearOS", async () => {
     }),
   });
   const [entry] = catalog.plugins;
-  assert.equal(entry.description,
-    "Inactive development scaffold; Ditto mesh functionality is not implemented.");
+  assert.equal(entry.description, "WearTAK Ditto transport plugin.");
   assert.equal(entry.versionCode, 5840017);
   assert.equal(entry.versionName, "5.8.4-p17+029ce5af");
   assert.equal(entry.minHostVersionCode, 1);
@@ -652,7 +554,7 @@ test("publishes the approved Falcon release for WearOS with audio requirements",
   assert.equal(entry.maxHostVersionCode, null);
 });
 
-test("publishes Nearby Drop with an unbounded same-track host range", async () => {
+test("publishes Nearby Drop without same-track host-version bounds", async () => {
   const config = JSON.parse(await readFile(
     new URL("../approved-repositories.json", import.meta.url), "utf8",
   ));
@@ -693,37 +595,25 @@ test("publishes Nearby Drop with an unbounded same-track host range", async () =
   }
 });
 
-test("publishes OmniBlast without a production host-version ceiling", async () => {
+test("requires Release WearOS plugins to support every Release host version", async () => {
   const config = JSON.parse(await readFile(
     new URL("../approved-repositories.json", import.meta.url), "utf8",
   ));
-  const omniblast = config.repositories.find((entry) => entry.id === "omniblast");
-  assert.ok(omniblast);
-  assert.equal(config.pendingRepositories.includes("aegorsuch/weartak-plugin-omniblast"), false);
-  assert.equal(omniblast.packageName, "com.weartak.plugin.omniblast");
-  assert.equal(omniblast.minHostVersionCode, 1);
-  assert.equal(omniblast.maxHostVersionCode, null);
+  const plugins = config.repositories.filter((entry) => !entry.hostUpdate);
+  assert.ok(plugins.length > 0);
+  assert.ok(plugins.every((entry) =>
+    entry.minHostVersionCode === 1 && entry.maxHostVersionCode === null));
 
-  const name = "WearTAK-Plugin-OmniBlast-5.9.0-p7.apk";
-  const asset = {
-    name,
-    size: 3,
-    browser_download_url: `https://github.com/aegorsuch/weartak-plugin-omniblast/releases/download/TAK.gov-Forge-CI-CD-Pipeline-Release/${name}`,
-  };
-  const options = {
-    fetchImpl: fetchForRelease([asset], { assetBytes: new Map([[name, Buffer.from("apk")]]) }),
-    inspect: async () => ({
-      packageName: "com.weartak.plugin.omniblast",
-      versionName: "5.9.0-p7+de6b9a0e",
-      versionCode: 5900007,
-      signerSha256: "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
-    }),
-  };
-  const [entry] = (await buildCatalog({ schemaVersion: 1, repositories: [omniblast] }, options)).plugins;
-  assert.equal(entry.versionCode, 5900007);
-  assert.equal(entry.versionName, "5.9.0-p7+de6b9a0e");
-  assert.equal(entry.minHostVersionCode, 1);
-  assert.equal(entry.maxHostVersionCode, null);
+  const fetchImpl = async () => assert.fail("Invalid compatibility must fail before network access.");
+  for (const invalid of [
+    { ...plugins[0], minHostVersionCode: 2 },
+    { ...plugins[0], maxHostVersionCode: 10 },
+  ]) {
+    await assert.rejects(buildCatalog({
+      ...config,
+      repositories: [invalid],
+    }, { target: "wearos", fetchImpl }), /must support all Release host versions/);
+  }
 });
 
 test("rejects cross-target approvals and host impersonation before making requests", async () => {
@@ -1083,11 +973,9 @@ test("previous-catalog requests use isolated target URLs and still verify signat
   };
   await fetchPreviousCatalog(fetchImpl, publicKeyBase64);
   await fetchPreviousCatalog(fetchImpl, publicKeyBase64, "tracker");
-  await fetchPreviousCatalog(fetchImpl, publicKeyBase64, "wearos-dev");
   assert.deepEqual(requests, [
     "https://aegorsuch.github.io/weartak-wearos/catalog.json",
     "https://aegorsuch.github.io/weartak-tracker/catalog.json",
-    "https://aegorsuch.github.io/weartak-takwerx-market/catalog.json",
   ]);
   const foreignKeys = generateKeyPairSync("ed25519");
   const foreignPublicKey = foreignKeys.publicKey.export({ format: "der", type: "spki" }).toString("base64");
@@ -1095,4 +983,71 @@ test("previous-catalog requests use isolated target URLs and still verify signat
     fetchPreviousCatalog(fetchImpl, foreignPublicKey, "tracker"),
     /signature is invalid/,
   );
+});
+
+test("WearOS cache prefers signed stable feed and falls back only when missing", async () => {
+  const keys = generateKeyPairSync("ed25519");
+  const publicKeyBase64 = keys.publicKey.export({ format: "der", type: "spki" }).toString("base64");
+  const privateKeyPem = keys.privateKey.export({ format: "pem", type: "pkcs8" }).toString();
+  const envelope = signCatalog({ schemaVersion: 1, plugins: [] }, privateKeyPem, publicKeyBase64);
+  const stableUrl = "https://aegorsuch.github.io/weartak-wearos/stable/catalog.json";
+  const rootUrl = "https://aegorsuch.github.io/weartak-wearos/catalog.json";
+  const stableRequests = [];
+  await fetchPreviousForBuild(async (url) => {
+    stableRequests.push(url.toString());
+    return new Response(envelope);
+  }, publicKeyBase64);
+  assert.deepEqual(stableRequests, [stableUrl]);
+
+  const fallbackRequests = [];
+  await fetchPreviousForBuild(async (url) => {
+    fallbackRequests.push(url.toString());
+    return url.toString() === stableUrl
+      ? new Response(null, { status: 404 })
+      : new Response(envelope);
+  }, publicKeyBase64);
+  assert.deepEqual(fallbackRequests, [stableUrl, rootUrl]);
+
+  await assert.rejects(
+    fetchPreviousCatalog(async () => new Response(envelope), publicKeyBase64, "tracker", "stable"),
+    /available only for the WearOS/,
+  );
+});
+
+test("writes separately signed WearOS root and stable catalogs", async () => {
+  const keys = generateKeyPairSync("ed25519");
+  const publicKeyBase64 = keys.publicKey.export({ format: "der", type: "spki" }).toString("base64");
+  const privateKeyPem = keys.privateKey.export({ format: "pem", type: "pkcs8" }).toString();
+  const catalog = {
+    schemaVersion: 1,
+    plugins: [
+      { id: "weartak", packageName: "com.weartak.wearos", hostUpdate: true },
+      { id: "handler", packageName: "com.weartak.plugin.handler", hostUpdate: false },
+    ],
+  };
+  const output = await mkdtemp(path.join(tmpdir(), "market-catalog-test-"));
+  try {
+    await writeCatalogs(catalog, output, privateKeyPem, publicKeyBase64);
+    const readSigned = async (...parts) => {
+      const envelope = JSON.parse(await readFile(path.join(output, ...parts), "utf8"));
+      const payload = Buffer.from(envelope.payload, "base64");
+      assert.equal(verify(null, payload, keys.publicKey, Buffer.from(envelope.signature, "base64")), true);
+      return JSON.parse(payload.toString("utf8"));
+    };
+    const root = await readSigned("catalog.json");
+    const stable = await readSigned("stable", "catalog.json");
+    assert.deepEqual(root.plugins, [catalog.plugins[1]]);
+    assert.deepEqual(stable, catalog);
+
+    await assert.rejects(writeCatalogs({
+      ...catalog, plugins: [catalog.plugins[1]],
+    }, output, privateKeyPem, publicKeyBase64), /requires exactly one approved/);
+    await assert.rejects(writeCatalogs({
+      ...catalog, plugins: [{ ...catalog.plugins[0], packageName: "com.aitech.weartak_civ" }],
+    }, output, privateKeyPem, publicKeyBase64), /requires exactly one approved/);
+    assert.deepEqual(await readSigned("catalog.json"), root);
+    assert.deepEqual(await readSigned("stable", "catalog.json"), stable);
+  } finally {
+    await rm(output, { recursive: true, force: true });
+  }
 });

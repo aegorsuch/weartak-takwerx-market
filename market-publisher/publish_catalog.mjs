@@ -28,9 +28,10 @@ const CATALOG_TARGETS = new Map([
   ["wearos", {
     productId: "weartak-wearos",
     repository: "aegorsuch/weartak-wearos",
-    packageName: "com.aitech.weartak_civ",
+    packageName: "com.weartak.wearos",
     configFile: "approved-repositories.json",
     catalogUrl: "https://aegorsuch.github.io/weartak-wearos/catalog.json",
+    stableCatalogUrl: "https://aegorsuch.github.io/weartak-wearos/stable/catalog.json",
     outputDirectory: "site",
   }],
   ["tracker", {
@@ -124,9 +125,22 @@ async function getJson(fetchImpl, url, repository) {
   return response.json();
 }
 
-export async function fetchPreviousCatalog(fetchImpl, publicKeyBase64, target = "wearos") {
+export async function fetchPreviousCatalog(
+  fetchImpl,
+  publicKeyBase64,
+  target = "wearos",
+  feed = "root",
+) {
+  if (feed !== "root" && feed !== "stable") {
+    throw new Error("Previously published catalog feed must be 'root' or 'stable'.");
+  }
+  const profile = target === "wearos-dev" ? null : catalogTarget(target);
+  if (feed === "stable" && target !== "wearos") {
+    throw new Error("Stable feed is available only for the WearOS catalog target.");
+  }
   const catalogUrl = target === "wearos-dev"
-    ? DEV_CATALOG_URL : catalogTarget(target).catalogUrl;
+    ? DEV_CATALOG_URL
+    : feed === "stable" ? profile.stableCatalogUrl || profile.catalogUrl : profile.catalogUrl;
   const response = await fetchHttps(fetchImpl, catalogUrl, "application/json");
   if (response.status === 404) return null;
   if (!response.ok) {
@@ -163,6 +177,11 @@ export async function fetchPreviousCatalog(fetchImpl, publicKeyBase64, target = 
     throw new Error("Previously published catalog schema is invalid.");
   }
   return catalog;
+}
+
+export async function fetchPreviousForBuild(fetchImpl, publicKeyBase64) {
+  return await fetchPreviousCatalog(fetchImpl, publicKeyBase64, "wearos", "stable") ||
+    await fetchPreviousCatalog(fetchImpl, publicKeyBase64, "wearos");
 }
 
 async function readLimitedBody(response, limit, label = "Release APK") {
@@ -358,16 +377,16 @@ function validateSource(source, target, schemaVersion) {
       `Dev plugin '${source.repo}' must support all Dev host versions.`,
     );
   }
-  const releaseWearOsTarget = target === "wearos"
-    ? source
-    : target === "shared"
-      ? source.targets.find((entry) => entry.productId === "weartak-wearos")
-      : null;
-  if (!source.hostUpdate && releaseWearOsTarget &&
-      (releaseWearOsTarget.minHostVersionCode !== 1 ||
-        releaseWearOsTarget.maxHostVersionCode !== null)) {
+  const wearOsPluginRange = !source.hostUpdate &&
+    (target === "wearos" ? source
+      : target === "shared"
+        ? source.targets.find((item) => item.productId === "weartak-wearos")
+        : null);
+  if (wearOsPluginRange &&
+      (wearOsPluginRange.minHostVersionCode !== 1 ||
+        wearOsPluginRange.maxHostVersionCode !== null)) {
     throw new Error(
-      `Release WearOS plugin '${source.repo}' must support all Release host versions.`,
+      `WearOS plugin '${source.repo}' must support all Release host versions.`,
     );
   }
   if (source.hostUpdate) {
@@ -803,6 +822,20 @@ export function signCatalog(catalog, privateKeyPem, expectedPublicKeyBase64) {
   });
 }
 
+export async function writeCatalogs(catalog, outputDir, privateKey, publicKey) {
+  const hostProfile = catalogTarget("wearos");
+  const hostEntries = catalog.plugins.filter((plugin) => plugin.hostUpdate);
+  if (hostEntries.length !== 1 || hostEntries[0].packageName !== hostProfile.packageName) {
+    throw new Error("Stable catalog requires exactly one approved WearTAK host.");
+  }
+  const root = { ...catalog, plugins: catalog.plugins.filter((plugin) => !plugin.hostUpdate) };
+  const rootEnvelope = signCatalog(root, privateKey, publicKey);
+  const stableEnvelope = signCatalog(catalog, privateKey, publicKey);
+  await mkdir(path.join(outputDir, "stable"), { recursive: true });
+  await writeFile(path.join(outputDir, "catalog.json"), rootEnvelope, { mode: 0o644 });
+  await writeFile(path.join(outputDir, "stable", "catalog.json"), stableEnvelope, { mode: 0o644 });
+}
+
 async function main() {
   const currentDir = path.dirname(fileURLToPath(import.meta.url));
   const target = process.env.MARKET_CATALOG_TARGET || "wearos";
@@ -814,16 +847,22 @@ async function main() {
   const privateKey = process.env.MARKET_CATALOG_SIGNING_KEY || "";
   const publicKey = process.env.MARKET_CATALOG_PUBLIC_KEY || "";
   signCatalog({ schemaVersion: 1, plugins: [] }, privateKey, publicKey);
-  const previousCatalog = profile || target === "wearos-dev"
-    ? await fetchPreviousCatalog(globalThis.fetch, publicKey, target)
-    : null;
+  const previousCatalog = target === "wearos"
+    ? await fetchPreviousForBuild(globalThis.fetch, publicKey)
+    : profile || target === "wearos-dev"
+      ? await fetchPreviousCatalog(globalThis.fetch, publicKey, target)
+      : null;
   const catalog = await buildCatalog(config, { previousCatalog, target });
-  const envelope = signCatalog(catalog, privateKey, publicKey);
   const outputDir = process.env.MARKET_OUTPUT_DIR ||
     path.join(currentDir, profile ? profile.outputDirectory :
       target === "wearos-dev" ? "wearos-dev-site" : "shared-site");
-  await mkdir(outputDir, { recursive: true });
-  await writeFile(path.join(outputDir, "catalog.json"), envelope, { mode: 0o644 });
+  if (target === "wearos") {
+    await writeCatalogs(catalog, outputDir, privateKey, publicKey);
+  } else {
+    const envelope = signCatalog(catalog, privateKey, publicKey);
+    await mkdir(outputDir, { recursive: true });
+    await writeFile(path.join(outputDir, "catalog.json"), envelope, { mode: 0o644 });
+  }
   console.log(`Published catalog envelope with ${catalog.plugins.length} release(s).`);
 }
 
