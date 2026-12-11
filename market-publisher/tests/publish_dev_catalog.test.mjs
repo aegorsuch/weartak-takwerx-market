@@ -18,7 +18,7 @@ const source = {
   hostUpdate: false,
   packageName: "org.example.plugin",
   expectedSignerSha256: "a".repeat(64),
-  minHostVersionCode: 590,
+  minHostVersionCode: 1,
   maxHostVersionCode: null,
   assetPattern: "^Example-dev\\.apk$",
   releaseTag: "dev-1",
@@ -52,23 +52,27 @@ function options({ response = release, bytes = apk, inspected = metadata, calls 
 }
 
 const hostSignerSha256 = "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830";
-const provenancePrefix = Buffer.from("WEARTAK-DEV-PROVENANCE-V3\0", "utf8");
+const provenancePrefix = Buffer.from("WEARTAK-DEV-PROVENANCE\0", "utf8");
 const provenanceKeys = generateKeyPairSync("rsa", { modulusLength: 3072 });
 const provenancePublicKey = provenanceKeys.publicKey
   .export({ format: "der", type: "spki" }).toString("base64");
 
-function devHostFixture({ versionCode = 591, universalAbis = ["armeabi-v7a", "x86_64"], validSignature = true } = {}) {
+function devHostFixture({
+  versionCode = 591,
+  universalAbis = ["armeabi-v7a", "x86_64"],
+  validSignature = true,
+  manifestName = "provenance.json",
+  signaturePrefix = provenancePrefix,
+} = {}) {
   const sourceCommit = "c".repeat(40);
   const versionName = "5.9.1-dev";
   const prefix = `WearTAK-Dev-${versionName}-vc${versionCode}-g${sourceCommit.slice(0, 12)}`;
   const universalName = `${prefix}-universal.apk`;
   const emulatorName = `${prefix}-x86_64.apk`;
-  const manifestName = `${prefix}-provenance-v3.json`;
   const universalBytes = Buffer.from("universal apk");
   const emulatorBytes = Buffer.from("emulator apk");
   const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
   const payload = {
-    schemaVersion: 3,
     repository: "aegorsuch/weartak-wearos",
     sourceCommit,
     releaseTag: "WearTAK-Dev",
@@ -98,12 +102,10 @@ function devHostFixture({ versionCode = 591, universalAbis = ["armeabi-v7a", "x8
   const payloadBytes = Buffer.from(JSON.stringify(payload));
   const signature = sign(
     "sha256",
-    Buffer.concat([provenancePrefix, payloadBytes]),
+    Buffer.concat([signaturePrefix, payloadBytes]),
     provenanceKeys.privateKey,
   );
   const envelope = {
-    schemaVersion: 3,
-    algorithm: "SHA256withRSA",
     payload: payloadBytes.toString("base64"),
     signature: (validSignature ? signature : Buffer.alloc(signature.length)).toString("base64"),
   };
@@ -149,13 +151,13 @@ function devHostFixture({ versionCode = 591, universalAbis = ["armeabi-v7a", "x8
     assetPattern: `^${universalName.replaceAll(".", "\\.")}$`,
     releaseTag: "WearTAK-Dev",
     provenancePublicKey,
-    provenanceAssetPattern: `^${manifestName.replaceAll(".", "\\.")}$`,
   };
   return {
     hostApproval,
     release: hostRelease,
     universalName,
     universalBytes,
+    manifestBytes,
     fetchImpl: async (url) => {
       if (url.hostname === "api.github.com") {
         return new Response(JSON.stringify(
@@ -234,12 +236,17 @@ test("keeps Dev approvals isolated from stable and requires explicit pins", asyn
   await assert.rejects(buildCatalog(config), /does not match the catalog target/);
 });
 
-test("rejects arbitrary upper host-version ceilings for Dev plugins", async () => {
+test("requires Dev plugins to support every Dev host version", async () => {
   const calls = [];
-  await assert.rejects(buildCatalog({
-    ...config,
-    repositories: [{ ...source, maxHostVersionCode: 591 }],
-  }, options({ calls })), /must use an unbounded maximum host version/);
+  for (const invalid of [
+    { ...source, minHostVersionCode: 590 },
+    { ...source, maxHostVersionCode: 591 },
+  ]) {
+    await assert.rejects(buildCatalog({
+      ...config,
+      repositories: [invalid],
+    }, options({ calls })), /must support all Dev host versions/);
+  }
   assert.equal(calls.length, 0);
 });
 
@@ -278,6 +285,10 @@ test("publishes only locally attested universal Dev host APK into canonical cata
   assert.equal(catalog.plugins[0].apkSha256,
     createHash("sha256").update(fixture.universalBytes).digest("hex"));
   assert.equal(catalog.plugins[0].apkUrl.includes("-x86_64.apk"), false);
+  const envelope = JSON.parse(fixture.manifestBytes.toString("utf8"));
+  assert.deepEqual(Object.keys(envelope).sort(), ["payload", "signature"]);
+  const payload = JSON.parse(Buffer.from(envelope.payload, "base64").toString("utf8"));
+  assert.equal(Object.hasOwn(payload, "schemaVersion"), false);
 });
 
 test("rejects invalid local provenance, incomplete universal ABI, and host rollback", async () => {
@@ -292,6 +303,24 @@ test("rejects invalid local provenance, incomplete universal ABI, and host rollb
     fetchImpl: invalidSignature.fetchImpl,
     inspect: invalidSignature.inspect,
   }), /provenance signature is invalid/);
+
+  const oldDomain = devHostFixture({
+    signaturePrefix: Buffer.from("WEARTAK-DEV-PROVENANCE-V3\0", "utf8"),
+  });
+  await assert.rejects(buildCatalog(catalogConfig(oldDomain.hostApproval), {
+    target: "wearos-dev",
+    fetchImpl: oldDomain.fetchImpl,
+    inspect: oldDomain.inspect,
+  }), /provenance signature is invalid/);
+
+  const oldManifestName = devHostFixture({
+    manifestName: "WearTAK-Dev-5.9.1-v3-provenance.json",
+  });
+  await assert.rejects(buildCatalog(catalogConfig(oldManifestName.hostApproval), {
+    target: "wearos-dev",
+    fetchImpl: oldManifestName.fetchImpl,
+    inspect: oldManifestName.inspect,
+  }), /exactly one signed provenance manifest/);
 
   const missingAbi = devHostFixture({ universalAbis: ["armeabi-v7a"] });
   await assert.rejects(buildCatalog(catalogConfig(missingAbi.hostApproval), {
@@ -343,7 +372,7 @@ test("rejects invalid local provenance, incomplete universal ABI, and host rollb
   assert.equal(unchangedCatalog.plugins[0].versionCode, 591);
 });
 
-test("keeps Dev plugin minimums while allowing any higher host version", async () => {
+test("publishes unbounded Dev plugin compatibility with monotonic host updates", async () => {
   const fixture = devHostFixture({ versionCode: 592 });
   const buildWithPlugin = (pluginSource) => buildCatalog({
     ...config,
@@ -353,11 +382,9 @@ test("keeps Dev plugin minimums while allowing any higher host version", async (
     fetchImpl: fixture.fetchImpl,
     inspect: fixture.inspect,
   });
-  const tooNewMinimum = { ...source, minHostVersionCode: 593 };
-  await assert.rejects(buildWithPlugin(tooNewMinimum),
-    /is below approved plugin minimums: example/);
   const catalog = await buildWithPlugin(source);
   assert.equal(catalog.plugins.length, 2);
   assert.equal(catalog.plugins.find((plugin) => plugin.hostUpdate).versionCode, 592);
+  assert.equal(catalog.plugins.find((plugin) => plugin.id === source.id).minHostVersionCode, 1);
   assert.equal(catalog.plugins.find((plugin) => plugin.id === source.id).maxHostVersionCode, null);
 });
