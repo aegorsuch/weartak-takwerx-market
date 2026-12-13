@@ -89,6 +89,8 @@ matching APK. Community display names must end with ` Dev` (for example,
 `Ditto Dev`). APK version names are preserved exactly; a `dev` suffix is not a
 cross-plugin contract. Dev identity requires reviewed source and artifact pins,
 approved package and signer, prerelease channel, and host compatibility.
+For each previously published Dev plugin, changed APK bytes require a strictly
+higher versionCode; the publisher rejects rollbacks and same-version changes.
 
 The canonical Dev feed is
 `https://aegorsuch.github.io/weartak-takwerx-market/catalog.json`. Its signed
@@ -99,31 +101,33 @@ second catalog path, after the universal APK for
 `armeabi-v7a` and `x86_64` (and no other ABI), use the pinned Dev signer
 `a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830`, fit the
 client's 250 MiB limit, and have a versionCode newer than the installed Dev
-host. Public Dev release `WearTAK-Dev` now contains the verified 593 universal
-and x86_64 APKs; the superseded 590 APKs were removed after replacement
-verification.
+host. The approval selects verified versionCode `650` universal and emulator
+APKs, with installed-version floor `618`. Superseded APK assets must be removed
+by the release owner before the two-APK release policy permits publication.
 
-The WearTAK Dev release contains exactly two APK assets and no provenance
-manifest or other asset. The catalog selects only the universal APK; the
+The WearTAK Dev release must contain exactly two pinned host APK assets and no
+`provenance.json`. Unrelated simulator EXE, source ZIP and update JSON assets
+may remain on the release; the publisher does not download or publish them.
+The catalog selects only the universal APK; the
 x86_64-only APK remains emulator-specific. The approval pins the full source
 commit, version, both APK SHA-256 digests, expected signer, package and ABI
 sets. The publisher downloads and hashes both APKs, inspects package/version/
-signer/ABIs, rejects extra or missing release assets, and publishes only the
+signer/ABIs, rejects extra or missing APK assets, and publishes only the
 universal APK. The Dev catalog remains Ed25519-signed; removing the separate
 provenance file does not weaken catalog or APK verification.
 
-The public Dev 593 source pin is [commit
-`6c215fc96f03335b5fde8e7340cd1c6cc0f03ad5`](https://github.com/aegorsuch/weartak-wearos/commit/6c215fc96f03335b5fde8e7340cd1c6cc0f03ad5).
+The public Dev 650 source pin is [commit
+`d02bcd9c2456b457d1751e22e8964174f3da1a57`](https://github.com/aegorsuch/weartak-wearos/commit/d02bcd9c2456b457d1751e22e8964174f3da1a57).
 The mutable [`WearTAK-Dev` release tag](https://github.com/aegorsuch/weartak-wearos/releases/tag/WearTAK-Dev)
-resolves to a different commit, so it is used only to locate release assets
-and is not evidence that they were built from the pinned source. Source and
+is used only to locate release assets and is not evidence that they were built
+from the pinned source. Source and
 artifact hashes are independently reviewed and pinned in the approval; this
 is not a cryptographic build attestation.
 
 | APK role | SHA-256 |
 | --- | --- |
-| Universal catalog APK | `761ac60bcf360f1fd176bdaba3f806e4ca6ed0b753ed1a0e39b6ca4e1cdc8d04` |
-| Emulator x86_64 APK | `5cba1353e54142665e6c47462ec6e2278ca42d8acb1130be9335ba73e2e7a659` |
+| Universal catalog APK | `3e81ca3ef1e30108ac644fd0329f152bed3d167ebc450c7af71a72885ef8f758` |
+| Emulator x86_64 APK | `f947d6750767f735df4392197fe3e1715927ee0a2bbbbbbb7b6283593ef6735b` |
 
 The initial host approval pins the verified installed versionCode as its
 minimum floor; later builds compare against the previous signed Dev catalog.
@@ -165,7 +169,7 @@ from that commit:
 | Jumpmaster | `dev-5.9.0-2c6b0ec` -> `2c6b0ecae702631bd6fad7560287877d168ef364` | 2 | 34 / 30 | Local debug/release SDK AAR |
 | LACE | `dev-5.9.0-3a8df98` -> `3a8df98c84c5f4de3e5df65e893839da79e284ab` | 590 | 35 / 30 | Dev uses release SDK AAR |
 | MOPP | `dev-5.9.0-7c5d0df` -> `7c5d0dfc7bbd5c11c04ae5b10fbb96f5b971824f` | 591 | 35 / 30 | Dev uses release SDK AAR |
-| OmniBlast | `dev-5.9.0-0554a43` -> `0554a4324726d048e0c9ecfb1afd4ca436e852d0` | 3 | 34 / 30 | Local debug/release SDK AAR |
+| OmniBlast | `dev-5.9.0-code4-6b28d2d` -> `6b28d2d044fca954fbd182052d52654d6f7793ac` | 4 | 34 / 30 | Updated dark-menu logo; runtime and hardware behavior unverified |
 | Sextant | `dev-5.9.0-ec8f82ef` -> `ec8f82ef79d26c2d0dfd4847ac2d62be81eae384` | 590 | 35 / 30 | Dev uses release SDK AAR |
 | TAK-CAD | `dev-tak-cad-5.9.0-5b7dba9` -> `5b7dba917aaa816e103c774eb0f78cce4c92d659` | 590 | 34 / 30 | External SDK AAR; version not pinned in inspected Gradle file |
 | UAS Tool | `dev-5.9.0-c51f414` -> `c51f4140e6f2c503497a754bf5212d0e90ea119b` | 590 | 34 / 30 | Local SDK AAR and AIDL map-overlay interfaces |
