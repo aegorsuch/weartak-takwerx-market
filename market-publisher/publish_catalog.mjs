@@ -464,20 +464,25 @@ async function verifyDevHostApks(source, release, fetchImpl, inspect) {
     },
     {
       role: "emulator",
-      name: `${prefix}-x86_64.apk`,
+      name: `${prefix}-Emulator-x86_64.apk`,
       sha256: source.expectedEmulatorApkSha256,
       abis: ["x86_64"],
     },
   ];
   const assets = release.assets || [];
-  if (assets.length !== expectedAssets.length ||
-      assets.some((asset) => typeof asset.name !== "string" ||
-        !asset.name.toLowerCase().endsWith(".apk"))) {
-    throw new Error("WearTAK Dev release must contain exactly two APK assets and no other assets.");
+  if (assets.some((asset) => typeof asset.name !== "string")) {
+    throw new Error("WearTAK Dev release has an invalid asset name.");
+  }
+  if (assets.some((asset) => asset.name.toLowerCase() === "provenance.json")) {
+    throw new Error("WearTAK Dev release must not contain provenance.json.");
+  }
+  const apkAssets = assets.filter((asset) => asset.name.toLowerCase().endsWith(".apk"));
+  if (apkAssets.length !== expectedAssets.length) {
+    throw new Error("WearTAK Dev release must contain exactly two pinned host APK assets.");
   }
   const inspected = new Map();
   for (const expected of expectedAssets) {
-    const matches = assets.filter((asset) => asset.name === expected.name);
+    const matches = apkAssets.filter((asset) => asset.name === expected.name);
     if (matches.length !== 1) {
       throw new Error(`WearTAK Dev release is missing pinned ${expected.role} APK.`);
     }
@@ -726,6 +731,21 @@ export async function buildCatalog(config, {
         selected.apkSha256 === previousHost.apkSha256;
       if (!unchangedPublishedHost && selected.metadata.versionCode <= floor) {
         throw new Error("WearTAK Dev host APK is a rollback or changes bytes without increasing versionCode.");
+      }
+    }
+    if (!source.hostUpdate && target === "wearos-dev" && selected !== null) {
+      const previousPlugin = previousEntries.get(source.id);
+      if (previousPlugin) {
+        if (previousPlugin.hostUpdate || previousPlugin.packageName !== source.packageName ||
+            !Number.isSafeInteger(previousPlugin.versionCode) || previousPlugin.versionCode < 1 ||
+            !/^[0-9a-f]{64}$/.test(previousPlugin.apkSha256 || "")) {
+          throw new Error(`Previously published Dev plugin '${source.id}' entry is invalid.`);
+        }
+        const unchanged = selected.metadata.versionCode === previousPlugin.versionCode &&
+          selected.apkSha256 === previousPlugin.apkSha256;
+        if (!unchanged && selected.metadata.versionCode <= previousPlugin.versionCode) {
+          throw new Error(`Dev plugin '${source.id}' is a rollback or changes bytes without increasing versionCode.`);
+        }
       }
     }
     if (selected === null) {

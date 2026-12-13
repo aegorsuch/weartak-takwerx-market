@@ -58,7 +58,7 @@
       "repo": "weartak-plugin-omniblast",
       "id": "omniblast-dev",
       "name": "OmniBlast Dev",
-      "description": "Prototype; not for operational use. Startup connection tested on emulator hosts code 590 and 592. BLE scan and connection are experimental and unverified on hardware; event transfer, notifications and data parsing are not implemented. Production-plugin coexistence is unverified.",
+      "description": "Prototype; not for operational use. Updated dark-menu logo; full runtime and hardware behavior of this build are unverified. BLE scan and connection are experimental; event transfer, notifications and data parsing are not implemented. Production-plugin coexistence is unverified.",
       "publisher": "aegorsuch",
       "publisherType": "community",
       "hostUpdate": false,
@@ -66,9 +66,9 @@
       "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
       "minHostVersionCode": 1,
       "maxHostVersionCode": null,
-      "assetPattern": "^weartak-plugin-omniblast-dev\\.apk$",
-      "releaseTag": "dev-5.9.0-0554a43",
-      "expectedApkSha256": "63e15d890096439f01f92ed0baaef5cd9b34cc27ee5a95bb17f455e5e207df04"
+      "assetPattern": "^WearTAK-Plugin-OmniBlast-Dev-5\\.9\\.0-code4-6b28d2d\\.apk$",
+      "releaseTag": "dev-5.9.0-code4-6b28d2d",
+      "expectedApkSha256": "b905daa00f99623433fb82728cc60aa6e01e22f37a7b28cf1bece9da7a9b2665"
     },
     {
       "owner": "aegorsuch",
@@ -134,14 +134,14 @@
       "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
       "minHostVersionCode": 1,
       "maxHostVersionCode": null,
-      "minimumInstalledVersionCode": 592,
-      "assetPattern": "^WearTAK-Dev-5\\.9\\.0-vc593-g6c215fc96f03-universal\\.apk$",
+      "minimumInstalledVersionCode": 618,
+      "assetPattern": "^WearTAK-Dev-5\\.9\\.0-vc650-gd02bcd9c2456-universal\\.apk$",
       "releaseTag": "WearTAK-Dev",
-      "expectedSourceCommit": "6c215fc96f03335b5fde8e7340cd1c6cc0f03ad5",
+      "expectedSourceCommit": "d02bcd9c2456b457d1751e22e8964174f3da1a57",
       "expectedVersionName": "5.9.0",
-      "expectedVersionCode": 593,
-      "expectedUniversalApkSha256": "761ac60bcf360f1fd176bdaba3f806e4ca6ed0b753ed1a0e39b6ca4e1cdc8d04",
-      "expectedEmulatorApkSha256": "5cba1353e54142665e6c47462ec6e2278ca42d8acb1130be9335ba73e2e7a659"
+      "expectedVersionCode": 650,
+      "expectedUniversalApkSha256": "3e81ca3ef1e30108ac644fd0329f152bed3d167ebc450c7af71a72885ef8f758",
+      "expectedEmulatorApkSha256": "f947d6750767f735df4392197fe3e1715927ee0a2bbbbbbb7b6283593ef6735b"
     }
   ],
   "pendingRepositories": [

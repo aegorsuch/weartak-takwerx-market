@@ -66,7 +66,7 @@ function devHostFixture({
   const sourceCommit = "6c215fc96f03335b5fde8e7340cd1c6cc0f03ad5";
   const prefix = `WearTAK-Dev-${versionName}-vc${versionCode}-g${sourceCommit.slice(0, 12)}`;
   const universalName = `${prefix}-universal.apk`;
-  const emulatorName = `${prefix}-x86_64.apk`;
+  const emulatorName = `${prefix}-Emulator-x86_64.apk`;
   const universalBytes = Buffer.from("universal apk");
   const emulatorBytes = Buffer.from("emulator apk");
   const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -165,6 +165,32 @@ test("builds and signs a pinned Dev release without reusing cached entries", asy
     Buffer.from(envelope.signature, "base64")), true);
 });
 
+test("rejects Dev plugin rollbacks and changed APKs with unchanged version codes", async () => {
+  const previousCatalog = await buildCatalog(config, options());
+  const updatedBytes = Buffer.from("updated dev apk");
+  const updatedDigest = createHash("sha256").update(updatedBytes).digest("hex");
+  const updatedConfig = {
+    ...config,
+    repositories: [{ ...source, expectedApkSha256: updatedDigest }],
+  };
+  await assert.rejects(buildCatalog(updatedConfig, {
+    ...options({ bytes: updatedBytes }),
+    previousCatalog,
+  }), /changes bytes without increasing versionCode/);
+  await assert.rejects(buildCatalog(updatedConfig, {
+    ...options({ bytes: updatedBytes, inspected: { ...metadata, versionCode: 0 } }),
+    previousCatalog,
+  }), /rollback/);
+  const updated = await buildCatalog(updatedConfig, {
+    ...options({ bytes: updatedBytes, inspected: { ...metadata, versionCode: 2 } }),
+    previousCatalog,
+  });
+  assert.equal(updated.plugins[0].versionCode, 2);
+  assert.equal(updated.plugins[0].apkSha256, updatedDigest);
+  const unchanged = await buildCatalog(config, { ...options(), previousCatalog });
+  assert.equal(unchanged.plugins[0].apkSha256, digest);
+});
+
 test("rejects unapproved release state, tag, digest, package, signer and asset", async () => {
   for (const response of [
     { ...release, draft: true },
@@ -246,7 +272,36 @@ test("publishes only the pinned universal APK from an APK-only Dev host release"
   assert.equal(fixture.release.assets.length, 2);
 });
 
-test("rejects host releases with extra assets, bad digests, metadata, ABIs, or rollback", async () => {
+test("allows unrelated simulator assets without fetching or publishing them", async () => {
+  const fixture = devHostFixture({
+    extraAssets: ["WEARTAK-SIM-DEV-windows-x86_64.exe", "WEARTAK-SIM-DEV-source.zip",
+      "WEARTAK-SIM-DEV-windows-x86_64.exe.update.json"].map((name, index) => ({
+      id: index + 3,
+      name,
+      size: 2,
+      browser_download_url: `https://github.com/aegorsuch/weartak-wearos/releases/download/WearTAK-Dev/${name}`,
+    })),
+  });
+  const downloads = [];
+  const catalog = await buildCatalog({
+    schemaVersion: 1,
+    catalogTarget: "wearos-dev",
+    repositories: [fixture.hostApproval],
+  }, {
+    target: "wearos-dev",
+    fetchImpl: (url, ...args) => {
+      if (url.hostname !== "api.github.com") downloads.push(url.toString());
+      return fixture.fetchImpl(url, ...args);
+    },
+    inspect: fixture.inspect,
+  });
+  assert.equal(catalog.plugins.length, 1);
+  assert.equal(downloads.length, 2);
+  assert.ok(downloads.every((url) => url.endsWith(".apk")));
+  assert.ok(catalog.plugins[0].apkUrl.endsWith(fixture.universalName));
+});
+
+test("rejects host releases with provenance, extra APKs, bad digests, metadata, ABIs, or rollback", async () => {
   const catalogConfig = (hostApproval) => ({
     schemaVersion: 1,
     catalogTarget: "wearos-dev",
@@ -265,7 +320,16 @@ test("rejects host releases with extra assets, bad digests, metadata, ABIs, or r
     target: "wearos-dev",
     fetchImpl: extraAsset.fetchImpl,
     inspect: extraAsset.inspect,
-  }), /exactly two APK assets and no other assets/);
+  }), /must not contain provenance.json/);
+
+  const extraApk = devHostFixture({
+    extraAssets: [{ id: 3, name: "unapproved.apk", size: 2 }],
+  });
+  await assert.rejects(buildCatalog(catalogConfig(extraApk.hostApproval), {
+    target: "wearos-dev",
+    fetchImpl: extraApk.fetchImpl,
+    inspect: extraApk.inspect,
+  }), /exactly two pinned host APK assets/);
 
   const badApprovalDigest = devHostFixture();
   await assert.rejects(buildCatalog(catalogConfig({
