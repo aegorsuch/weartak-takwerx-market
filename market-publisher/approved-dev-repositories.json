@@ -134,14 +134,9 @@
       "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
       "minHostVersionCode": 1,
       "maxHostVersionCode": null,
-      "minimumInstalledVersionCode": 618,
-      "assetPattern": "^WearTAK-Dev-5\\.9\\.0-vc650-gd02bcd9c2456-universal\\.apk$",
-      "releaseTag": "WearTAK-Dev",
-      "expectedSourceCommit": "d02bcd9c2456b457d1751e22e8964174f3da1a57",
-      "expectedVersionName": "5.9.0",
-      "expectedVersionCode": 650,
-      "expectedUniversalApkSha256": "3e81ca3ef1e30108ac644fd0329f152bed3d167ebc450c7af71a72885ef8f758",
-      "expectedEmulatorApkSha256": "f947d6750767f735df4392197fe3e1715927ee0a2bbbbbbb7b6283593ef6735b"
+      "minimumInstalledVersionCode": 650,
+      "assetPattern": "^WearTAK-Dev-.*-universal\\.apk$",
+      "releaseTag": "WearTAK-Dev"
     }
   ],
   "pendingRepositories": [

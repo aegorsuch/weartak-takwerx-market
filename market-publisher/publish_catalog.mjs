@@ -261,6 +261,12 @@ async function inspectApk(apkBytes, _asset, source) {
         return match ? [match[1]] : [];
       }))].sort()
       : undefined;
+    const payload = source?.hostUpdate && source.packageName === DEV_HOST_PROFILE.packageName
+      ? JSON.parse(await runApkTool(process.platform === "win32" ? "python" : "python3", [
+        fileURLToPath(new URL("./inspect_apk_payload.py", import.meta.url)),
+        apkPath,
+      ]))
+      : undefined;
     const versionCode = Number(versionCodeText);
     if (!PACKAGE_PATTERN.test(packageName) || !Number.isSafeInteger(versionCode) ||
         versionCode <= 0 || !versionName) {
@@ -272,6 +278,7 @@ async function inspectApk(apkBytes, _asset, source) {
       versionCode,
       signerSha256: parseSignerSha256(signerOutput),
       ...(nativeAbis ? { nativeAbis } : {}),
+      ...(payload ? { payload } : {}),
     };
   } finally {
     await rm(tempDir, { recursive: true, force: true });
@@ -348,15 +355,8 @@ function validateSource(source, target, schemaVersion) {
           !/^[0-9a-f]{64}$/.test(source.expectedSignerSha256 || "") ||
           source.expectedSignerSha256 !== DEV_HOST_PROFILE.signerSha256 ||
           !Number.isSafeInteger(source.minimumInstalledVersionCode) ||
-          source.minimumInstalledVersionCode < 1 ||
-          !/^[0-9a-f]{40,64}$/.test(source.expectedSourceCommit || "") ||
-          typeof source.expectedVersionName !== "string" ||
-          !/^[A-Za-z0-9._+-]{1,100}$/.test(source.expectedVersionName) ||
-          !Number.isSafeInteger(source.expectedVersionCode) ||
-          source.expectedVersionCode <= source.minimumInstalledVersionCode ||
-          !/^[0-9a-f]{64}$/.test(source.expectedUniversalApkSha256 || "") ||
-          !/^[0-9a-f]{64}$/.test(source.expectedEmulatorApkSha256 || "")) {
-        throw new Error("WearTAK Dev host approval requires pinned source, package, signer, version and APK digests.");
+          source.minimumInstalledVersionCode < 1) {
+        throw new Error("WearTAK Dev host approval requires pinned package, signer and channel.");
       }
     } else if (typeof source.releaseTag !== "string" ||
         !/^dev-[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/.test(source.releaseTag) ||
@@ -453,22 +453,11 @@ function releaseFingerprint(release, assets) {
 }
 
 async function verifyDevHostApks(source, release, fetchImpl, inspect) {
-  const prefix =
-    `WearTAK-Dev-${source.expectedVersionName}-vc${source.expectedVersionCode}-g${source.expectedSourceCommit.slice(0, 12)}`;
-  const expectedAssets = [
-    {
-      role: "universal",
-      name: `${prefix}-universal.apk`,
-      sha256: source.expectedUniversalApkSha256,
-      abis: DEV_HOST_PROFILE.requiredAbis,
-    },
-    {
-      role: "emulator",
-      name: `${prefix}-Emulator-x86_64.apk`,
-      sha256: source.expectedEmulatorApkSha256,
-      abis: ["x86_64"],
-    },
-  ];
+  const roles = new Map([
+    ["universal", DEV_HOST_PROFILE.requiredAbis],
+    ["Emulator-x86_64", ["x86_64"]],
+    ["Watch-armeabi-v7a", ["armeabi-v7a"]],
+  ]);
   const assets = release.assets || [];
   if (assets.some((asset) => typeof asset.name !== "string")) {
     throw new Error("WearTAK Dev release has an invalid asset name.");
@@ -477,58 +466,75 @@ async function verifyDevHostApks(source, release, fetchImpl, inspect) {
     throw new Error("WearTAK Dev release must not contain provenance.json.");
   }
   const apkAssets = assets.filter((asset) => asset.name.toLowerCase().endsWith(".apk"));
-  if (apkAssets.length !== expectedAssets.length) {
-    throw new Error("WearTAK Dev release must contain exactly two pinned host APK assets.");
+  if (apkAssets.length !== roles.size) {
+    throw new Error("WearTAK Dev release must contain exactly three host APK assets.");
   }
   const inspected = new Map();
-  for (const expected of expectedAssets) {
-    const matches = apkAssets.filter((asset) => asset.name === expected.name);
-    if (matches.length !== 1) {
-      throw new Error(`WearTAK Dev release is missing pinned ${expected.role} APK.`);
+  let buildId;
+  for (const asset of apkAssets) {
+    const match = /^WearTAK-Dev-([A-Za-z0-9._+-]+)-vc([1-9][0-9]*)-g([0-9a-f]{12})-(universal|Emulator-x86_64|Watch-armeabi-v7a)\.apk$/.exec(asset.name);
+    if (!match || inspected.has(match[4])) {
+      throw new Error("WearTAK Dev APK roles or filenames are invalid or ambiguous.");
     }
-    const asset = matches[0];
-    if (!Number.isSafeInteger(asset.size) ||
-        asset.size <= 0 || asset.size > MAX_APK_BYTES ||
-        asset.digest !== `sha256:${expected.sha256}`) {
-      throw new Error(`WearTAK Dev ${expected.role} APK release metadata does not match approval.`);
+    const [, versionName, codeText, commitPrefix, role] = match;
+    const versionCode = Number(codeText);
+    const thisBuild = `${versionName}:${codeText}:${commitPrefix}`;
+    if (!Number.isSafeInteger(versionCode) || (buildId && buildId !== thisBuild)) {
+      throw new Error("WearTAK Dev APK assets contain mixed builds.");
+    }
+    buildId = thisBuild;
+    if (!Number.isSafeInteger(asset.size) || asset.size <= 0 || asset.size > MAX_APK_BYTES ||
+        !/^sha256:[0-9a-f]{64}$/.test(asset.digest || "")) {
+      throw new Error(`WearTAK Dev ${role} APK release metadata is invalid.`);
     }
     const assetUrl = requireHttps(asset.browser_download_url, "APK URL");
-    const expectedPath =
-      `/${DEV_HOST_PROFILE.repository}/releases/download/${encodeURIComponent(source.releaseTag)}/${encodeURIComponent(expected.name)}`;
+    const expectedPath = `/${DEV_HOST_PROFILE.repository}/releases/download/${encodeURIComponent(source.releaseTag)}/${encodeURIComponent(asset.name)}`;
     if (assetUrl.hostname !== "github.com" || assetUrl.pathname !== expectedPath) {
-      throw new Error(`WearTAK Dev ${expected.role} APK is not hosted under its approved release tag.`);
+      throw new Error(`WearTAK Dev ${role} APK is not hosted under its approved release tag.`);
     }
-    const response = await fetchHttps(
-      fetchImpl,
-      assetUrl.toString(),
-      "application/octet-stream",
-      { githubAssetRedirects: true },
-    );
-    if (!response.ok) {
-      throw new Error(`WearTAK Dev ${expected.role} APK download failed (HTTP ${response.status}).`);
-    }
+    const response = await fetchHttps(fetchImpl, assetUrl.toString(), "application/octet-stream", { githubAssetRedirects: true });
+    if (!response.ok) throw new Error(`WearTAK Dev ${role} APK download failed (HTTP ${response.status}).`);
     const apkBytes = await readLimitedBody(response, MAX_APK_BYTES);
     const apkSha256 = createHash("sha256").update(apkBytes).digest("hex");
-    if (apkSha256 !== expected.sha256) {
-      throw new Error(`WearTAK Dev ${expected.role} APK digest mismatch.`);
-    }
+    if (apkSha256 !== asset.digest.slice(7)) throw new Error(`WearTAK Dev ${role} APK digest mismatch.`);
     const metadata = await inspect(apkBytes, asset, source);
-    const actualAbis = Array.isArray(metadata.nativeAbis)
-      ? [...metadata.nativeAbis].sort() : [];
-    const expectedAbis = [...expected.abis].sort();
-    if (metadata.packageName !== DEV_HOST_PROFILE.packageName ||
-        metadata.versionName !== source.expectedVersionName ||
-        metadata.versionCode !== source.expectedVersionCode ||
-        metadata.signerSha256 !== DEV_HOST_PROFILE.signerSha256 ||
-        JSON.stringify(actualAbis) !== JSON.stringify(expectedAbis)) {
-      throw new Error(`WearTAK Dev ${expected.role} APK package, version, signer or ABI check failed.`);
+    const actualAbis = Array.isArray(metadata.nativeAbis) ? [...metadata.nativeAbis].sort() : [];
+    if (metadata.packageName !== DEV_HOST_PROFILE.packageName || metadata.versionName !== versionName ||
+        metadata.versionCode !== versionCode || metadata.signerSha256 !== DEV_HOST_PROFILE.signerSha256 ||
+        JSON.stringify(actualAbis) !== JSON.stringify([...roles.get(role)].sort())) {
+      throw new Error(`WearTAK Dev ${role} APK package, version, signer or ABI check failed.`);
     }
-    inspected.set(expected.role, { asset, apkSha256, metadata });
+    inspected.set(role, { asset, apkSha256, metadata });
   }
   const universal = inspected.get("universal");
-  const emulator = inspected.get("emulator");
+  const watch = inspected.get("Watch-armeabi-v7a");
+  const emulator = inspected.get("Emulator-x86_64");
+  const universalPayload = universal.metadata.payload;
+  const watchPayload = watch.metadata.payload;
+  const emulatorPayload = emulator.metadata.payload;
+  const validPayload = (payload) => payload &&
+    /^[0-9a-f]{64}$/.test(payload.commonSha256 || "") &&
+    payload.native && typeof payload.native === "object";
+  if (![universalPayload, watchPayload, emulatorPayload].every(validPayload) ||
+      universalPayload.commonSha256 !== watchPayload.commonSha256 ||
+      universalPayload.commonSha256 !== emulatorPayload.commonSha256) {
+    throw new Error("WearTAK Dev APKs have mismatched signed DEX, resources or other common payload.");
+  }
+  const nativeFor = (payload, abi) => Object.entries(payload.native[abi] || {}).sort(([a], [b]) => a.localeCompare(b));
+  const universalWatch = nativeFor(universalPayload, "armeabi-v7a");
+  const universalEmulator = nativeFor(universalPayload, "x86_64");
+  if (!universalWatch.length || !universalEmulator.length ||
+      JSON.stringify(Object.keys(universalPayload.native).sort()) !== JSON.stringify(["armeabi-v7a", "x86_64"]) ||
+      JSON.stringify(Object.keys(watchPayload.native).sort()) !== JSON.stringify(["armeabi-v7a"]) ||
+      JSON.stringify(Object.keys(emulatorPayload.native).sort()) !== JSON.stringify(["x86_64"]) ||
+      JSON.stringify(universalWatch) !== JSON.stringify(nativeFor(watchPayload, "armeabi-v7a")) ||
+      JSON.stringify(universalEmulator) !== JSON.stringify(nativeFor(emulatorPayload, "x86_64")) ||
+      JSON.stringify(universalWatch.map(([name]) => name)) !== JSON.stringify(universalEmulator.map(([name]) => name))) {
+    throw new Error("WearTAK Dev APKs have mismatched native library sets or hashes.");
+  }
   const pattern = new RegExp(source.assetPattern, "i");
-  if (!pattern.test(universal.asset.name) || pattern.test(emulator.asset.name)) {
+  if (!universal || !pattern.test(universal.asset.name) ||
+      [...inspected].some(([role, entry]) => role !== "universal" && pattern.test(entry.asset.name))) {
     throw new Error("WearTAK Dev catalog asset pattern must select only the universal APK.");
   }
   return universal;
@@ -872,6 +878,12 @@ async function main() {
     : profile || target === "wearos-dev"
       ? await fetchPreviousCatalog(globalThis.fetch, publicKey, target)
       : null;
+  if (target === "wearos-dev" &&
+      config.repositories.some((source) => source.hostUpdate) &&
+      !(previousCatalog?.plugins || []).some((entry) => entry.hostUpdate &&
+        entry.packageName === DEV_HOST_PROFILE.packageName)) {
+    throw new Error("Previously signed host catalog is required for rollback protection.");
+  }
   const catalog = await buildCatalog(config, { previousCatalog, target });
   const outputDir = process.env.MARKET_OUTPUT_DIR ||
     path.join(currentDir, profile ? profile.outputDirectory :
