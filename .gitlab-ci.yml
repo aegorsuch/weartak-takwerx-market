@@ -13,6 +13,7 @@ validate_publisher:
     entrypoint: [""]
   script:
     - node --version
+    - apt-get update -qq && apt-get install -y --no-install-recommends python3
     - |
       node -e "JSON.parse(require('fs').readFileSync('market-publisher/approved-repositories.json','utf8')); console.log('approved-repositories.json valid JSON')"
     - node --test market-publisher/tests/*.test.mjs

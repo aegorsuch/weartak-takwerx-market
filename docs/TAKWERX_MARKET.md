@@ -87,43 +87,34 @@ plus `releaseTag` (a `dev-` tag) and `expectedApkSha256` (lowercase SHA-256).
 Each pinned release must be a published GitHub prerelease with exactly one
 matching APK. Community display names must end with ` Dev` (for example,
 `Ditto Dev`). APK version names are preserved exactly; a `dev` suffix is not a
-cross-plugin contract. Dev identity requires reviewed source and artifact pins,
+cross-plugin contract. Dev plugin identity requires reviewed artifact pins,
 approved package and signer, prerelease channel, and host compatibility.
 
 The canonical Dev feed is
 `https://aegorsuch.github.io/weartak-takwerx-market/catalog.json`. Its signed
-schemaVersion 1 catalog currently contains seven plugins and no Dev host
-self-update entry. A self-update must be added to this same catalog, not a
-second catalog path, after the universal APK for
+schemaVersion 1 catalog contains seven plugins and one Dev host self-update
+entry. The universal APK for
 `com.weartak.wearos.dev` is verified. That APK must contain both
 `armeabi-v7a` and `x86_64` (and no other ABI), use the pinned Dev signer
 `a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830`, fit the
 client's 250 MiB limit, and have a versionCode newer than the installed Dev
-host. Public Dev release `WearTAK-Dev` now contains the verified 593 universal
-and x86_64 APKs; the superseded 590 APKs were removed after replacement
-verification.
+host. The publisher selects the latest assets from the approved Dev release
+without pinning a specific version, source commit, or APK digest.
 
-The WearTAK Dev release contains exactly two APK assets and no provenance
-manifest or other asset. The catalog selects only the universal APK; the
-x86_64-only APK remains emulator-specific. The approval pins the full source
-commit, version, both APK SHA-256 digests, expected signer, package and ABI
-sets. The publisher downloads and hashes both APKs, inspects package/version/
-signer/ABIs, rejects extra or missing release assets, and publishes only the
-universal APK. The Dev catalog remains Ed25519-signed; removing the separate
-provenance file does not weaken catalog or APK verification.
-
-The public Dev 593 source pin is [commit
-`6c215fc96f03335b5fde8e7340cd1c6cc0f03ad5`](https://github.com/aegorsuch/weartak-wearos/commit/6c215fc96f03335b5fde8e7340cd1c6cc0f03ad5).
-The mutable [`WearTAK-Dev` release tag](https://github.com/aegorsuch/weartak-wearos/releases/tag/WearTAK-Dev)
-resolves to a different commit, so it is used only to locate release assets
-and is not evidence that they were built from the pinned source. Source and
-artifact hashes are independently reviewed and pinned in the approval; this
-is not a cryptographic build attestation.
-
-| APK role | SHA-256 |
-| --- | --- |
-| Universal catalog APK | `761ac60bcf360f1fd176bdaba3f806e4ca6ed0b753ed1a0e39b6ca4e1cdc8d04` |
-| Emulator x86_64 APK | `5cba1353e54142665e6c47462ec6e2278ca42d8acb1130be9335ba73e2e7a659` |
+The WearTAK Dev release must contain exactly three host APK assets and no
+`provenance.json`. Unrelated simulator EXE, source ZIP and update JSON assets
+may remain on the release; the publisher does not download or publish them.
+The catalog selects only the universal APK; the
+x86_64-only and armeabi-v7a-only APKs remain emulator- and watch-specific.
+The publisher requires matching version and commit labels in all three names,
+hashes each downloaded APK against its GitHub release digest, verifies the
+approved package, signer, version and ABI sets, and rejects extra or missing
+APK assets. It compares common payloads and native library hashes across the
+three APKs. Python 3 is required for ZIP inspection. Only the universal APK
+enters the Ed25519-signed catalog. The mutable
+[`WearTAK-Dev` release](https://github.com/aegorsuch/weartak-wearos/releases/tag/WearTAK-Dev),
+filename labels, release digests and APK signatures do not constitute a
+cryptographic source or build attestation.
 
 The initial host approval pins the verified installed versionCode as its
 minimum floor; later builds compare against the previous signed Dev catalog.
@@ -134,8 +125,7 @@ The Dev client trusts its dedicated Ed25519 catalog key, not the Release key.
 Keep `DEV_MARKET_CATALOG_SIGNING_KEY` and
 `DEV_MARKET_CATALOG_PUBLIC_KEY` separate from Release credentials. The existing
 protected `github-pages-dev` environment requires owner approval; the workflow
-publishes only after manual dispatch from `main`. The host update is not live
-until the approved APK-only publisher change is deployed to this feed.
+publishes only after manual dispatch from `main`.
 
 Dev plugin approvals support every Dev host version, with minimum `1` and no
 maximum:
@@ -203,7 +193,7 @@ workflow owns its deployment. The Dev host must use the exact
 HTTPS URL and matching Dev public key, independently of Release.
 
 Before deploying, coordinate the host configuration and Dev release owners,
-verify the pinned source commit and both APK digests, signer and compatibility.
+verify all three APK digests, signer and compatibility.
 GitHub Pages replaces the entire Dev site artifact on each deployment. Release
 and Dev use separate Pages sites and signing keys. Do not change Release trust
 or publish until the replacement is verified and approved.
