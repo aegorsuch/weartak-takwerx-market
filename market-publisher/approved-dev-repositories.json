@@ -49,9 +49,9 @@
       "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
       "minHostVersionCode": 1,
       "maxHostVersionCode": null,
-      "assetPattern": "^WearTAK-Plugin-MOPP-Dev-5\\.9\\.0-dev-v591\\.apk$",
-      "releaseTag": "dev-5.9.0-7c5d0df",
-      "expectedApkSha256": "39ed9bc1016279836f8a01322e55618ee5de817709de80bc60720d0d47671710"
+      "assetPattern": "^WearTAK-Plugin-MOPP-Dev-5\\.9\\.0-dev-v592\\.apk$",
+      "releaseTag": "dev-5.9.0-6b6c247",
+      "expectedApkSha256": "52226487e5964eccb2f6c921fabab86c32f80c528304596c7297aabe3c23f497"
     },
     {
       "owner": "aegorsuch",
