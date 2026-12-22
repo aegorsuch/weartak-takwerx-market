@@ -106,6 +106,23 @@
     },
     {
       "owner": "aegorsuch",
+      "repo": "weartak-plugin-tak-gpt",
+      "id": "tak-gpt-dev",
+      "name": "TAK-GPT Dev",
+      "description": "WearTAK plugin for TAK GPT discovery and chat.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.takgpt.dev",
+      "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
+      "minHostVersionCode": 1,
+      "maxHostVersionCode": null,
+      "assetPattern": "^WearTAK-Plugin-TAK-GPT-5\\.9\\.0-dev-20261222-170514-eae24724\\.apk$",
+      "releaseTag": "tak-gpt-dev-20261222-170514-eae24724-528db1",
+      "expectedApkSha256": "ac0e35ef99c45dcc24f2a1e6c095598f9123e5cfed70aad9fbf482f53e2feac6"
+    },
+    {
+      "owner": "aegorsuch",
       "repo": "weartak-plugin-uas-tool",
       "id": "uas-tool-dev",
       "name": "UAS Tool Dev",
