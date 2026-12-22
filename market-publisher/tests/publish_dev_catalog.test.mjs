@@ -202,6 +202,20 @@ test("rejects Dev plugin rollbacks and changed APKs with unchanged version codes
   assert.equal(unchanged.plugins[0].apkSha256, digest);
 });
 
+test("accepts plugin-prefixed Dev release tags", async () => {
+  const releaseTag = "tak-gpt-dev-20261222-170514-eae24724-528db1";
+  const approved = { ...source, releaseTag };
+  const taggedAsset = {
+    ...asset,
+    browser_download_url: asset.browser_download_url.replace("/dev-1/", `/${releaseTag}/`),
+  };
+  const catalog = await buildCatalog(
+    { ...config, repositories: [approved] },
+    options({ response: { ...release, tag_name: releaseTag, assets: [taggedAsset] } }),
+  );
+  assert.equal(catalog.plugins[0].apkUrl, taggedAsset.browser_download_url);
+});
+
 test("rejects unapproved release state, tag, digest, package, signer and asset", async () => {
   for (const response of [
     { ...release, draft: true },
