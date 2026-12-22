@@ -359,7 +359,7 @@ function validateSource(source, target, schemaVersion) {
         throw new Error("WearTAK Dev host approval requires pinned package, signer and channel.");
       }
     } else if (typeof source.releaseTag !== "string" ||
-        !/^dev-[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/.test(source.releaseTag) ||
+        !/^(?=.{1,100}$)(?:[A-Za-z0-9][A-Za-z0-9._-]{0,30}-)?dev-[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/.test(source.releaseTag) ||
         !/^[0-9a-f]{64}$/.test(source.expectedApkSha256 || "")) {
       throw new Error(`Dev repository '${source.repo}' requires a pinned Dev tag and APK digest.`);
     }
