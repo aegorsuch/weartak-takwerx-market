@@ -380,6 +380,9 @@ test("publishes only the verified universal APK from an APK-only Dev host releas
   const approvals = JSON.parse(await readFile(new URL("../approved-dev-repositories.json", import.meta.url), "utf8"));
   assert.equal(approvals.repositories.find((entry) => entry.hostUpdate).name, "WearTAK-WearOS-Dev");
   assert.ok(approvals.repositories.filter((entry) => !entry.hostUpdate).every((entry) => entry.latestDev));
+  assert.equal(new Set(approvals.repositories.map((entry) => entry.id)).size, approvals.repositories.length);
+  assert.equal(new Set(approvals.repositories.map((entry) =>
+    `${entry.owner.toLowerCase()}/${entry.repo.toLowerCase()}`)).size, approvals.repositories.length);
   const catalog = await buildCatalog({
     schemaVersion: 1,
     catalogTarget: "wearos-dev",
