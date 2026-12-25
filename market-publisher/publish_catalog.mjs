@@ -342,13 +342,17 @@ function validateSource(source, target, schemaVersion) {
     throw new Error("Approved repository name is invalid.");
   }
   if (target === "wearos-dev") {
-    if (!source.name.endsWith(" Dev")) {
+    if (Object.hasOwn(source, "latestDev") &&
+        (source.latestDev !== true || source.hostUpdate)) {
+      throw new Error("Latest Dev release policy is only available to Dev plugins.");
+    }
+    if (!source.hostUpdate && !source.name.endsWith(" Dev")) {
       throw new Error(`Dev repository '${source.repo}' display name must end with ' Dev'.`);
     }
     if (source.hostUpdate) {
       if (`${source.owner.toLowerCase()}/${source.repo.toLowerCase()}` !== DEV_HOST_PROFILE.repository ||
           source.id !== "weartak-dev" ||
-          source.name !== "WearTAK Dev" ||
+          source.name !== "WearTAK-WearOS-Dev" ||
           source.publisher !== "WearTAK" ||
           source.packageName !== DEV_HOST_PROFILE.packageName ||
           source.releaseTag !== DEV_HOST_PROFILE.releaseTag ||
@@ -358,12 +362,17 @@ function validateSource(source, target, schemaVersion) {
           source.minimumInstalledVersionCode < 1) {
         throw new Error("WearTAK Dev host approval requires pinned package, signer and channel.");
       }
+    } else if (source.latestDev === true) {
+      if (source.owner.toLowerCase() !== "aegorsuch" ||
+          Object.hasOwn(source, "releaseTag") || Object.hasOwn(source, "expectedApkSha256")) {
+        throw new Error("Latest Dev releases require an approved personal repository without artifact pins.");
+      }
     } else if (typeof source.releaseTag !== "string" ||
         !/^(?=.{1,100}$)(?:[A-Za-z0-9][A-Za-z0-9._-]{0,30}-)?dev-[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/.test(source.releaseTag) ||
         !/^[0-9a-f]{64}$/.test(source.expectedApkSha256 || "")) {
       throw new Error(`Dev repository '${source.repo}' requires a pinned Dev tag and APK digest.`);
     }
-  } else if (Object.hasOwn(source, "releaseTag") || Object.hasOwn(source, "expectedApkSha256")) {
+  } else if (Object.hasOwn(source, "latestDev") || Object.hasOwn(source, "releaseTag") || Object.hasOwn(source, "expectedApkSha256")) {
     throw new Error("Dev release pins are only supported by the WearOS Dev target.");
   }
   validateCompatibility(source, schemaVersion);
@@ -450,6 +459,60 @@ function releaseFingerprint(release, assets) {
     assets: releaseAssets,
   });
   return createHash("sha256").update(content).digest("hex");
+}
+
+async function latestDevRelease(source, fetchImpl) {
+  const releases = [];
+  for (let page = 1; page <= 10; page += 1) {
+    const url = `https://api.github.com/repos/${source.owner}/${source.repo}/releases?per_page=100&page=${page}`;
+    const batch = await getJson(fetchImpl, url, `${source.owner}/${source.repo}`);
+    if (!Array.isArray(batch)) throw new Error(`Dev release list for '${source.repo}' is invalid.`);
+    releases.push(...batch);
+    if (batch.length < 100) {
+      const candidates = releases.filter((release) =>
+        release && !release.draft && release.prerelease && typeof release.tag_name === "string" &&
+        /^(?=.{1,100}$)(?:[A-Za-z0-9][A-Za-z0-9._-]{0,30}-)?dev-[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/i.test(release.tag_name));
+      if (candidates.some((release) => typeof release.published_at !== "string" ||
+          !Number.isFinite(Date.parse(release.published_at)))) {
+        throw new Error(`Dev release dates for '${source.repo}' are invalid.`);
+      }
+      candidates.sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
+      if (candidates.length > 1 && Date.parse(candidates[0].published_at) === Date.parse(candidates[1].published_at)) {
+        throw new Error(`Dev releases for '${source.repo}' have ambiguous publication dates.`);
+      }
+      return candidates[0] || null;
+    }
+  }
+  throw new Error(`Dev release list for '${source.repo}' exceeds the page limit.`);
+}
+
+async function retainPreviousDevPlugin(source, previous, fetchImpl) {
+  const url = requireHttps(previous.apkUrl, "Previously published APK URL");
+  if (previous.hostUpdate || previous.id !== source.id ||
+      previous.packageName !== source.packageName ||
+      previous.signerSha256 !== source.expectedSignerSha256 ||
+      previous.publisher !== source.publisher ||
+      previous.publisherType !== source.publisherType ||
+      previous.sourceUrl !== `https://github.com/${source.owner}/${source.repo}` ||
+      previous.minHostVersionCode !== source.minHostVersionCode ||
+      previous.maxHostVersionCode !== source.maxHostVersionCode ||
+      url.hostname !== "github.com" || url.port || url.search ||
+      !url.pathname.startsWith(`/${source.owner}/${source.repo}/releases/download/`) ||
+      !url.pathname.toLowerCase().endsWith(".apk")) {
+    throw new Error(`Previously published Dev plugin '${source.id}' does not match its approval.`);
+  }
+  const response = await fetchHttps(fetchImpl, url.toString(), "application/octet-stream", {
+    githubAssetRedirects: true,
+  });
+  if (!response.ok) {
+    throw new Error(`Previously published Dev plugin '${source.id}' is unavailable (HTTP ${response.status}).`);
+  }
+  const bytes = await readLimitedBody(response, MAX_APK_BYTES);
+  if (createHash("sha256").update(bytes).digest("hex") !== previous.apkSha256) {
+    throw new Error(`Previously published Dev plugin '${source.id}' digest mismatch.`);
+  }
+  console.warn(`Dev plugin '${source.id}' latest release is a rollback or changes bytes without increasing versionCode; retaining the verified previous APK.`);
+  return previous;
 }
 
 async function verifyDevHostApks(source, release, fetchImpl, inspect) {
@@ -605,9 +668,9 @@ async function inspectReleaseAssets(source, release, fetchImpl, inspect, previou
         !downloadUrl.pathname.includes(`/${source.owner}/${source.repo}/releases/download/`)) {
       throw new Error(`Approved repository '${source.repo}' APK is not hosted by its GitHub release.`);
     }
-    if (source.releaseTag &&
-        downloadUrl.pathname !== `/${source.owner}/${source.repo}/releases/download/${encodeURIComponent(source.releaseTag)}/${encodeURIComponent(asset.name)}`) {
-      throw new Error(`Dev repository '${source.repo}' APK is not hosted under its pinned release tag.`);
+    if ((source.releaseTag || source.latestDev === true) &&
+        downloadUrl.pathname !== `/${source.owner}/${source.repo}/releases/download/${encodeURIComponent(source.latestDev === true ? release.tag_name : source.releaseTag)}/${encodeURIComponent(asset.name)}`) {
+      throw new Error(`Dev repository '${source.repo}' APK is not hosted under its selected release tag.`);
     }
     const response = await fetchHttps(
       fetchImpl,
@@ -620,6 +683,10 @@ async function inspectReleaseAssets(source, release, fetchImpl, inspect, previou
     }
     const apkBytes = await readLimitedBody(response, MAX_APK_BYTES);
     const apkSha256 = createHash("sha256").update(apkBytes).digest("hex");
+    if (source.latestDev === true &&
+        (!/^sha256:[0-9a-f]{64}$/.test(asset.digest || "") || asset.digest !== `sha256:${apkSha256}`)) {
+      throw new Error(`Release digest mismatch or missing for '${source.repo}'.`);
+    }
     if (source.expectedApkSha256 && apkSha256 !== source.expectedApkSha256) {
       throw new Error(`APK digest mismatch in approved repository '${source.repo}'.`);
     }
@@ -699,15 +766,18 @@ export async function buildCatalog(config, {
       ? previousCatalog.plugins : []).map((plugin) => [plugin.id, plugin]),
   );
   for (const source of config.repositories) {
-    const releasePath = target === "wearos-dev"
+    const releasePath = target === "wearos-dev" && source.latestDev !== true
       ? `tags/${encodeURIComponent(source.releaseTag)}` : "latest";
     const apiUrl = `https://api.github.com/repos/${source.owner}/${source.repo}/releases/${releasePath}`;
-    const release = await getJson(fetchImpl, apiUrl, `${source.owner}/${source.repo}`);
+    const release = target === "wearos-dev" && source.latestDev === true
+      ? await latestDevRelease(source, fetchImpl)
+      : await getJson(fetchImpl, apiUrl, `${source.owner}/${source.repo}`);
     if (release === null) {
-      throw new Error(`Approved repository '${source.repo}' has no ${target === "wearos-dev" ? "pinned Dev" : "stable"} release.`);
+      throw new Error(`Approved repository '${source.repo}' has no ${target === "wearos-dev" ? "published Dev" : "stable"} release.`);
     }
     if (target === "wearos-dev") {
-      if (release.draft || !release.prerelease || release.tag_name !== source.releaseTag) {
+      if (release.draft || !release.prerelease ||
+          (source.latestDev !== true && release.tag_name !== source.releaseTag)) {
         throw new Error(`Approved repository '${source.repo}' does not have the pinned published Dev prerelease.`);
       }
     } else if (release.draft || release.prerelease) continue;
@@ -737,6 +807,25 @@ export async function buildCatalog(config, {
         selected.apkSha256 === previousHost.apkSha256;
       if (!unchangedPublishedHost && selected.metadata.versionCode <= floor) {
         throw new Error("WearTAK Dev host APK is a rollback or changes bytes without increasing versionCode.");
+      }
+    }
+    if (!source.hostUpdate && target === "wearos-dev" && selected !== null) {
+      const previousPlugin = previousEntries.get(source.id);
+      if (previousPlugin) {
+        if (previousPlugin.hostUpdate || previousPlugin.packageName !== source.packageName ||
+            !Number.isSafeInteger(previousPlugin.versionCode) || previousPlugin.versionCode < 1 ||
+            !/^[0-9a-f]{64}$/.test(previousPlugin.apkSha256 || "")) {
+          throw new Error(`Previously published Dev plugin '${source.id}' entry is invalid.`);
+        }
+        const unchanged = selected.metadata.versionCode === previousPlugin.versionCode &&
+          selected.apkSha256 === previousPlugin.apkSha256;
+        if (!unchanged && selected.metadata.versionCode <= previousPlugin.versionCode) {
+          if (source.latestDev === true) {
+            plugins.push(await retainPreviousDevPlugin(source, previousPlugin, fetchImpl));
+            continue;
+          }
+          throw new Error(`Dev plugin '${source.id}' is a rollback or changes bytes without increasing versionCode.`);
+        }
       }
     }
     if (selected === null) {

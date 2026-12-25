@@ -82,18 +82,26 @@ schema remain unchanged for these v1 targets.
 
 `MARKET_CATALOG_TARGET=wearos-dev` requires an explicit reviewed
 `MARKET_APPROVED_REPOSITORIES` file with `schemaVersion: 1` and
-`catalogTarget: wearos-dev`. Community plugins use the v1 source policy fields,
-plus `releaseTag` (a `dev-` tag) and `expectedApkSha256` (lowercase SHA-256).
-Each pinned release must be a published GitHub prerelease with exactly one
-matching APK. Community display names must end with ` Dev` (for example,
-`Ditto Dev`). APK version names are preserved exactly; a `dev` suffix is not a
-cross-plugin contract. Dev plugin identity requires reviewed artifact pins,
-approved package and signer, prerelease channel, and host compatibility.
+`catalogTarget: wearos-dev`. Approved personal repositories use `latestDev`
+to select the most recently published Dev-tagged GitHub prerelease, excluding
+drafts and stable releases. From matching APKs in that release, the publisher
+selects the highest verified versionCode and rejects ambiguous same-code bytes.
+It verifies the GitHub asset digest against the
+downloaded bytes, plus the approved repository, package and signer. This policy
+replaces manual per-release artifact hash approval; GitHub release metadata is
+not independent build provenance. Legacy explicitly pinned releases remain
+supported. Community display names must end with ` Dev`. APK version names
+are preserved exactly.
+For each previously published Dev plugin, changed APK bytes require a strictly
+higher versionCode. If the latest release violates that rule, the publisher
+logs a warning and retains the previously signed entry only after re-downloading
+it and checking its digest and approved identity. An unavailable or altered
+previous APK stops publication.
 
 The canonical Dev feed is
 `https://aegorsuch.github.io/weartak-takwerx-market/catalog.json`. Its signed
-schemaVersion 1 catalog contains seven plugins and one Dev host self-update
-entry. The universal APK for
+schemaVersion 1 catalog contains eight plugins and one Dev host self-update
+entry named `WearTAK-WearOS-Dev`. The universal APK for
 `com.weartak.wearos.dev` is verified. That APK must contain both
 `armeabi-v7a` and `x86_64` (and no other ABI), use the pinned Dev signer
 `a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830`, fit the
@@ -125,7 +133,8 @@ The Dev client trusts its dedicated Ed25519 catalog key, not the Release key.
 Keep `DEV_MARKET_CATALOG_SIGNING_KEY` and
 `DEV_MARKET_CATALOG_PUBLIC_KEY` separate from Release credentials. The existing
 protected `github-pages-dev` environment requires owner approval; the workflow
-publishes only after manual dispatch from `main`.
+checks hourly from `main` and also supports manual dispatch. Scheduled runs
+still require environment approval.
 
 Dev plugin approvals support every Dev host version, with minimum `1` and no
 maximum:
@@ -138,6 +147,7 @@ maximum:
 | OmniBlast | 1 | None |
 | Sextant | 1 | None |
 | TAK CAD | 1 | None |
+| TAK-GPT | 1 | None |
 | UAS Tool | 1 | None |
 
 All seven plugins connected to emulator WearTAK Dev host code 592 in a
@@ -146,7 +156,8 @@ functionality, hardware behavior, or every future Dev host. Removing host
 version bounds makes all Dev plugins eligible on every Dev host, but does not
 guarantee runtime compatibility. Keep Dev and Release approval tracks separate.
 
-The latest Dev source and catalog review found these release details. A tag
+An earlier Dev source and catalog review found these release details, which
+do not establish the behavior of newer releases. A tag
 resolving to a source commit does not prove that the published APK was built
 from that commit:
 
@@ -155,7 +166,7 @@ from that commit:
 | Jumpmaster | `dev-5.9.0-2c6b0ec` -> `2c6b0ecae702631bd6fad7560287877d168ef364` | 2 | 34 / 30 | Local debug/release SDK AAR |
 | LACE | `dev-5.9.0-3a8df98` -> `3a8df98c84c5f4de3e5df65e893839da79e284ab` | 590 | 35 / 30 | Dev uses release SDK AAR |
 | MOPP | `dev-5.9.0-7c5d0df` -> `7c5d0dfc7bbd5c11c04ae5b10fbb96f5b971824f` | 591 | 35 / 30 | Dev uses release SDK AAR |
-| OmniBlast | `dev-5.9.0-0554a43` -> `0554a4324726d048e0c9ecfb1afd4ca436e852d0` | 3 | 34 / 30 | Local debug/release SDK AAR |
+| OmniBlast | `dev-5.9.0-code4-6b28d2d` -> `6b28d2d044fca954fbd182052d52654d6f7793ac` | 4 | 34 / 30 | Updated dark-menu logo; runtime and hardware behavior unverified |
 | Sextant | `dev-5.9.0-ec8f82ef` -> `ec8f82ef79d26c2d0dfd4847ac2d62be81eae384` | 590 | 35 / 30 | Dev uses release SDK AAR |
 | TAK-CAD | `dev-tak-cad-5.9.0-5b7dba9` -> `5b7dba917aaa816e103c774eb0f78cce4c92d659` | 590 | 34 / 30 | External SDK AAR; version not pinned in inspected Gradle file |
 | UAS Tool | `dev-5.9.0-c51f414` -> `c51f4140e6f2c503497a754bf5212d0e90ea119b` | 590 | 34 / 30 | Local SDK AAR and AIDL map-overlay interfaces |
@@ -171,9 +182,8 @@ use minimum `1` and no upper ceiling; keep full functionality and hardware
 compatibility claims limited to verified evidence.
 
 Before claiming runtime compatibility with a higher Dev host, verify host and
-plugin APK hashes, signers, catalog configuration, and the reviewed source/
-artifact pins.
-Test the same-signer host on both a watch and an emulator: install each pinned
+plugin APK hashes, signers, catalog configuration, and source/artifact identity.
+Test the same-signer host on both a watch and an emulator: install each selected
 plugin, verify discovery and binding, exercise start/stop and each plugin's
 host API/capability flows, and record results. UAS Tool was temporarily enabled
 for the authorized emulator test; its original preferences were restored and

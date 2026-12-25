@@ -7,7 +7,7 @@
       "repo": "weartak-plugin-jumpmaster",
       "id": "jumpmaster-dev",
       "name": "Jumpmaster Dev",
-      "description": "Prototype; not for operational use. Current release connected on emulator host code 592; full workflows, hardware operation and production-signed coexistence remain unverified. Aircraft profiles and wind providers are not implemented; inline subtitle rendering is unverified.",
+      "description": "Prototype; not for operational use. An earlier release connected on emulator host code 592; full workflows, hardware operation and production-signed coexistence remain unverified. Aircraft profiles and wind providers are not implemented; inline subtitle rendering is unverified.",
       "publisher": "aegorsuch",
       "publisherType": "community",
       "hostUpdate": false,
@@ -15,9 +15,8 @@
       "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
       "minHostVersionCode": 1,
       "maxHostVersionCode": null,
-      "assetPattern": "^WearTAK-Plugin-Jumpmaster-5\\.9\\.0-dev-2c6b0ec\\.apk$",
-      "releaseTag": "dev-5.9.0-2c6b0ec",
-      "expectedApkSha256": "cb1bee55eea79672eef7656186b225c8044794f7d5421bb298c78b9e8a12cd8f"
+      "assetPattern": "^WearTAK-Plugin-Jumpmaster-.*\\.apk$",
+      "latestDev": true
     },
     {
       "owner": "aegorsuch",
@@ -32,9 +31,8 @@
       "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
       "minHostVersionCode": 1,
       "maxHostVersionCode": null,
-      "assetPattern": "^WearTAK-Plugin-LACE-5\\.9\\.0-dev\\.apk$",
-      "releaseTag": "dev-5.9.0-3a8df98",
-      "expectedApkSha256": "92a4ac7d22e68ee5f2985f4265f12e3f7b929586ad81f6b31429b90e53f5fce3"
+      "assetPattern": "^WearTAK-Plugin-LACE-.*\\.apk$",
+      "latestDev": true
     },
     {
       "owner": "aegorsuch",
@@ -49,16 +47,15 @@
       "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
       "minHostVersionCode": 1,
       "maxHostVersionCode": null,
-      "assetPattern": "^WearTAK-Plugin-MOPP-Dev-5\\.9\\.0-dev-v592\\.apk$",
-      "releaseTag": "dev-5.9.0-6b6c247",
-      "expectedApkSha256": "52226487e5964eccb2f6c921fabab86c32f80c528304596c7297aabe3c23f497"
+      "assetPattern": "^WearTAK-Plugin-MOPP-.*\\.apk$",
+      "latestDev": true
     },
     {
       "owner": "aegorsuch",
       "repo": "weartak-plugin-omniblast",
       "id": "omniblast-dev",
       "name": "OmniBlast Dev",
-      "description": "Prototype; not for operational use. Startup connection tested on emulator hosts code 590 and 592. BLE scan and connection are experimental and unverified on hardware; event transfer, notifications and data parsing are not implemented. Production-plugin coexistence is unverified.",
+      "description": "Prototype; not for operational use. Updated dark-menu logo; full runtime and hardware behavior of this build are unverified. BLE scan and connection are experimental; event transfer, notifications and data parsing are not implemented. Production-plugin coexistence is unverified.",
       "publisher": "aegorsuch",
       "publisherType": "community",
       "hostUpdate": false,
@@ -66,9 +63,8 @@
       "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
       "minHostVersionCode": 1,
       "maxHostVersionCode": null,
-      "assetPattern": "^weartak-plugin-omniblast-dev\\.apk$",
-      "releaseTag": "dev-5.9.0-0554a43",
-      "expectedApkSha256": "63e15d890096439f01f92ed0baaef5cd9b34cc27ee5a95bb17f455e5e207df04"
+      "assetPattern": "^WearTAK-Plugin-OmniBlast-.*\\.apk$",
+      "latestDev": true
     },
     {
       "owner": "aegorsuch",
@@ -83,9 +79,8 @@
       "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
       "minHostVersionCode": 1,
       "maxHostVersionCode": null,
-      "assetPattern": "^WearTAK-Plugin-Sextant-5\\.9\\.0-dev-ec8f82ef\\.apk$",
-      "releaseTag": "dev-5.9.0-ec8f82ef",
-      "expectedApkSha256": "38c6b4776e5747ac08af28e1b6427189f2d3eddd7e4d49b6b540cc3462fd3c9d"
+      "assetPattern": "^WearTAK-Plugin-Sextant-.*\\.apk$",
+      "latestDev": true
     },
     {
       "owner": "aegorsuch",
@@ -100,9 +95,8 @@
       "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
       "minHostVersionCode": 1,
       "maxHostVersionCode": null,
-      "assetPattern": "^WearTAK-Plugin-TAK-CAD-Dev-5\\.9\\.0-dev\\.apk$",
-      "releaseTag": "dev-tak-cad-5.9.0-5b7dba9",
-      "expectedApkSha256": "c997747c5eaed6a5862da06d3fd559cca568977efa21bbae7e7a16e769f90419"
+      "assetPattern": "^WearTAK-Plugin-TAK-CAD-.*\\.apk$",
+      "latestDev": true
     },
     {
       "owner": "aegorsuch",
@@ -117,16 +111,15 @@
       "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
       "minHostVersionCode": 1,
       "maxHostVersionCode": null,
-      "assetPattern": "^WearTAK-Plugin-TAK-GPT-5\\.9\\.0-dev-20261222-170514-eae24724\\.apk$",
-      "releaseTag": "tak-gpt-dev-20261222-170514-eae24724-528db1",
-      "expectedApkSha256": "ac0e35ef99c45dcc24f2a1e6c095598f9123e5cfed70aad9fbf482f53e2feac6"
+      "assetPattern": "^WearTAK-Plugin-TAK-GPT-.*\\.apk$",
+      "latestDev": true
     },
     {
       "owner": "aegorsuch",
       "repo": "weartak-plugin-uas-tool",
       "id": "uas-tool-dev",
       "name": "UAS Tool Dev",
-      "description": "Prototype; not for operational use. Current release connected on emulator host code 592; flight controls and ATAK bridge are not implemented. Hardware operation, production-plugin coexistence and live menu label are unverified.",
+      "description": "Prototype; not for operational use. An earlier release connected on emulator host code 592; flight controls and ATAK bridge are not implemented. Hardware operation, production-plugin coexistence and live menu label are unverified.",
       "publisher": "aegorsuch",
       "publisherType": "community",
       "hostUpdate": false,
@@ -134,15 +127,14 @@
       "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
       "minHostVersionCode": 1,
       "maxHostVersionCode": null,
-      "assetPattern": "^WearTAK-Plugin-UAS-Tool-5\\.9\\.0-dev-local-c51f414\\.apk$",
-      "releaseTag": "dev-5.9.0-c51f414",
-      "expectedApkSha256": "bbe5781f5e02342975a5be0d38c4f9cf565e744acd6ce5ec25cc4b21b7598e9d"
+      "assetPattern": "^WearTAK-Plugin-UAS-Tool-.*\\.apk$",
+      "latestDev": true
     },
     {
       "owner": "aegorsuch",
       "repo": "weartak-wearos",
       "id": "weartak-dev",
-      "name": "WearTAK Dev",
+      "name": "WearTAK-WearOS-Dev",
       "description": "Official WearTAK Dev self-update. Universal APK supports armeabi-v7a watches and x86_64 emulator.",
       "publisher": "WearTAK",
       "publisherType": "official",

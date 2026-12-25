@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash, generateKeyPairSync, verify } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -105,7 +105,7 @@ function devHostFixture({
     owner: "aegorsuch",
     repo: "weartak-wearos",
     id: "weartak-dev",
-    name: "WearTAK Dev",
+    name: "WearTAK-WearOS-Dev",
     description: "Official WearTAK Dev self-update.",
     publisher: "WearTAK",
     publisherType: "official",
@@ -176,6 +176,132 @@ test("builds and signs a pinned Dev release without reusing cached entries", asy
     Buffer.from(envelope.signature, "base64")), true);
 });
 
+test("tracks the newest published approved Dev release and verifies its digest and identity", async () => {
+  const { releaseTag, expectedApkSha256, ...base } = source;
+  const tracked = { ...base, assetPattern: "^Example.*\\.apk$", latestDev: true };
+  const older = { ...release, published_at: "2026-01-01T00:00:00Z" };
+  const newestAsset = {
+    ...asset,
+    digest: `sha256:${digest}`,
+    browser_download_url: asset.browser_download_url.replace("dev-1", "dev-2"),
+  };
+  const newest = { ...release, tag_name: "dev-2", published_at: "2026-01-02T00:00:00Z", assets: [newestAsset] };
+  let releases = [older, newest, { ...newest, tag_name: "v3", prerelease: false }];
+  const calls = [];
+  const settings = {
+    target: "wearos-dev",
+    fetchImpl: async (url) => {
+      calls.push(url.toString());
+      return url.hostname === "api.github.com"
+        ? new Response(JSON.stringify(releases))
+        : new Response(apk);
+    },
+    inspect: async () => metadata,
+  };
+  const trackedConfig = { ...config, repositories: [tracked] };
+  const catalog = await buildCatalog(trackedConfig, settings);
+  assert.equal(catalog.plugins[0].apkUrl, newestAsset.browser_download_url);
+  assert.equal(catalog.plugins[0].apkSha256, digest);
+  assert.equal(calls.filter((url) => url.includes("/releases/download/")).length, 1);
+  assert.ok(calls[0].includes("/releases?per_page=100&page=1"));
+
+  releases = [older, { ...newest, assets: [{ ...newestAsset, digest: `sha256:${"f".repeat(64)}` }] }];
+  await assert.rejects(buildCatalog(trackedConfig, settings), /digest mismatch/);
+  const olderBytes = Buffer.from("older dev apk");
+  const olderAsset = {
+    ...newestAsset,
+    name: "Example-older.apk",
+    browser_download_url: newestAsset.browser_download_url.replace("Example-dev.apk", "Example-older.apk"),
+    digest: `sha256:${createHash("sha256").update(olderBytes).digest("hex")}`,
+    size: olderBytes.length,
+  };
+  releases = [older, { ...newest, assets: [newestAsset, olderAsset] }];
+  const multiSettings = {
+    ...settings,
+    fetchImpl: async (url) => url.toString() === olderAsset.browser_download_url
+      ? new Response(olderBytes) : settings.fetchImpl(url),
+    inspect: async (_bytes, entry) => ({
+      ...metadata, versionCode: entry.name === olderAsset.name ? 1 : 2,
+    }),
+  };
+  const newestOnly = await buildCatalog(trackedConfig, multiSettings);
+  assert.equal(newestOnly.plugins[0].apkUrl, newestAsset.browser_download_url);
+  await assert.rejects(buildCatalog(trackedConfig, {
+    ...multiSettings, inspect: async () => metadata,
+  }), /ambiguous APKs/);
+  releases = [older, newest];
+  await assert.rejects(buildCatalog(trackedConfig, {
+    ...settings, inspect: async () => ({ ...metadata, signerSha256: "b".repeat(64) }),
+  }), /signer mismatch/);
+  await assert.rejects(buildCatalog(trackedConfig, {
+    ...settings, inspect: async () => ({ ...metadata, packageName: "org.example.other" }),
+  }), /package mismatch/);
+  await assert.rejects(buildCatalog({
+    ...trackedConfig, repositories: [{ ...tracked, owner: "other" }],
+  }, settings), /approved personal repository/);
+  const previous = {
+    ...catalog.plugins[0], versionCode: 2, apkUrl: asset.browser_download_url,
+  };
+  const withPrevious = { ...settings, previousCatalog: { schemaVersion: 1, plugins: [previous] } };
+  const retained = await buildCatalog(trackedConfig, withPrevious);
+  assert.deepEqual(retained.plugins[0], previous);
+  await assert.rejects(buildCatalog(trackedConfig, {
+    ...withPrevious,
+    fetchImpl: async (url) => url.toString() === previous.apkUrl
+      ? new Response(null, { status: 404 }) : settings.fetchImpl(url),
+  }), /previously published Dev plugin.*unavailable/i);
+  await assert.rejects(buildCatalog(trackedConfig, {
+    ...withPrevious,
+    fetchImpl: async (url) => url.toString() === previous.apkUrl
+      ? new Response("changed bytes") : settings.fetchImpl(url),
+  }), /previously published Dev plugin.*digest mismatch/i);
+});
+
+test("tracks releases on later API pages and fails closed on ambiguous dates", async () => {
+  const { releaseTag, expectedApkSha256, ...base } = source;
+  const trackedConfig = { ...config, repositories: [{ ...base, latestDev: true }] };
+  const latestAsset = { ...asset, digest: `sha256:${digest}` };
+  const latest = { ...release, published_at: "2026-01-02T00:00:00Z", assets: [latestAsset] };
+  let lastPage = [latest];
+  const settings = {
+    target: "wearos-dev",
+    fetchImpl: async (url) => url.hostname !== "api.github.com" ? new Response(apk)
+      : new Response(JSON.stringify(url.searchParams.get("page") === "1"
+        ? Array.from({ length: 100 }, () => ({ draft: true })) : lastPage)),
+    inspect: async () => metadata,
+  };
+  const catalog = await buildCatalog(trackedConfig, settings);
+  assert.equal(catalog.plugins[0].apkSha256, digest);
+  lastPage = [latest, { ...latest, tag_name: "dev-2" }];
+  await assert.rejects(buildCatalog(trackedConfig, settings), /ambiguous publication dates/);
+});
+
+test("rejects Dev plugin rollbacks and changed APKs with unchanged version codes", async () => {
+  const previousCatalog = await buildCatalog(config, options());
+  const updatedBytes = Buffer.from("updated dev apk");
+  const updatedDigest = createHash("sha256").update(updatedBytes).digest("hex");
+  const updatedConfig = {
+    ...config,
+    repositories: [{ ...source, expectedApkSha256: updatedDigest }],
+  };
+  await assert.rejects(buildCatalog(updatedConfig, {
+    ...options({ bytes: updatedBytes }),
+    previousCatalog,
+  }), /changes bytes without increasing versionCode/);
+  await assert.rejects(buildCatalog(updatedConfig, {
+    ...options({ bytes: updatedBytes, inspected: { ...metadata, versionCode: 0 } }),
+    previousCatalog,
+  }), /rollback/);
+  const updated = await buildCatalog(updatedConfig, {
+    ...options({ bytes: updatedBytes, inspected: { ...metadata, versionCode: 2 } }),
+    previousCatalog,
+  });
+  assert.equal(updated.plugins[0].versionCode, 2);
+  assert.equal(updated.plugins[0].apkSha256, updatedDigest);
+  const unchanged = await buildCatalog(config, { ...options(), previousCatalog });
+  assert.equal(unchanged.plugins[0].apkSha256, digest);
+});
+
 test("accepts plugin-prefixed Dev release tags", async () => {
   const releaseTag = "tak-gpt-dev-20261222-170514-eae24724-528db1";
   const approved = { ...source, releaseTag };
@@ -203,7 +329,7 @@ test("rejects unapproved release state, tag, digest, package, signer and asset",
   await assert.rejects(buildCatalog(config, options({ inspected: { ...metadata, signerSha256: "b".repeat(64) } })), /signer mismatch/);
   await assert.rejects(buildCatalog(config, options({ response: { ...release, assets: [asset, asset] } })), /exactly one/);
   await assert.rejects(buildCatalog(config, options({ response: { ...release, assets: [{ ...asset, size: MAX_APK_BYTES + 1 }] } })), /exceeds/);
-  await assert.rejects(buildCatalog(config, options({ response: { ...release, assets: [{ ...asset, browser_download_url: asset.browser_download_url.replace("dev-1", "dev-other") }] } })), /pinned release tag/);
+  await assert.rejects(buildCatalog(config, options({ response: { ...release, assets: [{ ...asset, browser_download_url: asset.browser_download_url.replace("dev-1", "dev-other") }] } })), /selected release tag/);
 });
 
 test("keeps Dev approvals isolated from stable and requires explicit pins", async () => {
@@ -251,6 +377,12 @@ test("preserves verified Dev APK version names without requiring a naming conven
 
 test("publishes only the verified universal APK from an APK-only Dev host release", async () => {
   const fixture = devHostFixture();
+  const approvals = JSON.parse(await readFile(new URL("../approved-dev-repositories.json", import.meta.url), "utf8"));
+  assert.equal(approvals.repositories.find((entry) => entry.hostUpdate).name, "WearTAK-WearOS-Dev");
+  assert.ok(approvals.repositories.filter((entry) => !entry.hostUpdate).every((entry) => entry.latestDev));
+  assert.equal(new Set(approvals.repositories.map((entry) => entry.id)).size, approvals.repositories.length);
+  assert.equal(new Set(approvals.repositories.map((entry) =>
+    `${entry.owner.toLowerCase()}/${entry.repo.toLowerCase()}`)).size, approvals.repositories.length);
   const catalog = await buildCatalog({
     schemaVersion: 1,
     catalogTarget: "wearos-dev",
@@ -261,6 +393,7 @@ test("publishes only the verified universal APK from an APK-only Dev host releas
     inspect: fixture.inspect,
   });
   assert.equal(catalog.plugins.length, 1);
+  assert.equal(catalog.plugins[0].name, "WearTAK-WearOS-Dev");
   assert.equal(catalog.plugins[0].hostUpdate, true);
   assert.equal(catalog.plugins[0].apkUrl,
     `https://github.com/aegorsuch/weartak-wearos/releases/download/WearTAK-Dev/${fixture.universalName}`);
