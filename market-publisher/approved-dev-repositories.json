@@ -4,6 +4,22 @@
   "repositories": [
     {
       "owner": "aegorsuch",
+      "repo": "weartak-plugin-iridium-go",
+      "id": "iridium-go-dev",
+      "name": "Iridium GO Dev",
+      "description": "Prototype; hardware operation and full runtime behavior are unverified.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.iridiumgo.dev",
+      "expectedSignerSha256": "a3ed63aa088d53fcd0b5e3f2dabeda4cf06775bbaa0b5d29e4d4a286a16d4830",
+      "minHostVersionCode": 1,
+      "maxHostVersionCode": null,
+      "assetPattern": "^WearTAK-Plugin-Iridium-GO-.*\\.apk$",
+      "latestDev": true
+    },
+    {
+      "owner": "aegorsuch",
       "repo": "weartak-plugin-jumpmaster",
       "id": "jumpmaster-dev",
       "name": "Jumpmaster Dev",

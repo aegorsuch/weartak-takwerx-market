@@ -100,7 +100,7 @@ previous APK stops publication.
 
 The canonical Dev feed is
 `https://aegorsuch.github.io/weartak-takwerx-market/catalog.json`. Its signed
-schemaVersion 1 catalog contains eight plugins and one Dev host self-update
+schemaVersion 1 catalog contains approved plugins and one Dev host self-update
 entry named `WearTAK-WearOS-Dev`. The universal APK for
 `com.weartak.wearos.dev` is verified. That APK must contain both
 `armeabi-v7a` and `x86_64` (and no other ABI), use the pinned Dev signer
@@ -131,16 +131,16 @@ ceilings are not supported.
 
 The Dev client trusts its dedicated Ed25519 catalog key, not the Release key.
 Keep `DEV_MARKET_CATALOG_SIGNING_KEY` and
-`DEV_MARKET_CATALOG_PUBLIC_KEY` separate from Release credentials. The existing
-protected `github-pages-dev` environment requires owner approval; the workflow
-checks hourly from `main` and also supports manual dispatch. Scheduled runs
-still require environment approval.
+`DEV_MARKET_CATALOG_PUBLIC_KEY` separate from Release credentials. The
+`github-pages-dev` environment permits deployment only from `main`; the workflow
+checks hourly and also supports manual dispatch without a required reviewer.
 
 Dev plugin approvals support every Dev host version, with minimum `1` and no
 maximum:
 
 | Plugin | Minimum | Maximum |
 | --- | ---: | ---: |
+| Iridium GO | 1 | None |
 | Jumpmaster | 1 | None |
 | LACE | 1 | None |
 | MOPP | 1 | None |
@@ -150,9 +150,9 @@ maximum:
 | TAK-GPT | 1 | None |
 | UAS Tool | 1 | None |
 
-All seven plugins connected to emulator WearTAK Dev host code 592 in a
+Seven previously reviewed plugins connected to emulator WearTAK Dev host code 592 in a
 startup/discovery/binding test. This does not verify complete plugin
-functionality, hardware behavior, or every future Dev host. Removing host
+functionality, hardware behavior, Iridium GO, or every future Dev host. Removing host
 version bounds makes all Dev plugins eligible on every Dev host, but does not
 guarantee runtime compatibility. Keep Dev and Release approval tracks separate.
 
@@ -214,13 +214,28 @@ The Dev endpoint is
 `https://aegorsuch.github.io/weartak-takwerx-market/catalog.json`. Pages is
 enabled for this repository. The dedicated
 `publish-dev-market-catalog.yml` workflow tests the publisher on relevant
-pushes and pull requests. Publication runs only on manual dispatch from this
-repository's `main` branch, after successful tests and approval of the
-`github-pages-dev` environment. That environment allows only `main` and
-requires the repository owner's review. The workflow builds and verifies one
+pushes and pull requests. Publication runs on the hourly schedule or manual
+dispatch from this repository's `main` branch after successful tests. The
+`github-pages-dev` environment allows only `main`. The workflow builds and verifies one
 signed Dev `catalog.json` artifact. It uses pinned action revisions, scoped
 Pages/OIDC permissions, and serialized runs. Missing or empty plugin
 approvals fail rather than publishing an empty feed.
+
+The scheduled and manually dispatched workflow also inventories the owner's
+public WearTAK plugin repositories and WearOS host in a separate job. Its
+summary flags unapproved APKs, missing APKs, asset-pattern mismatches, and
+Dev-labeled stable APKs. Run `node market-publisher/audit_catalog_sources.mjs`
+locally for the same report. This is a metadata inventory, not APK verification
+or automatic approval: review package, signer, digest, channel, and compatibility
+before adding a source. Repositories without qualifying APKs remain unapproved.
+The Release workflow caller must pin a reviewed immutable Market commit before
+Release approval changes take effect.
+
+Somewear is pending Release approval because its latest stable GitHub release
+contains a Dev-labeled APK. The currently deployed catalog still lists that
+APK until a reviewed catalog update is deployed. Do not treat the
+production-signed APK as a Dev-channel APK: its package and signer do not match
+the Dev profile.
 
 A separate Dev Ed25519 key was generated in process memory and sent directly
 to the protected environment secret `DEV_MARKET_CATALOG_SIGNING_KEY`; no
