@@ -3,6 +3,51 @@
   "repositories": [
     {
       "owner": "aegorsuch",
+      "repo": "weartak-plugin-hail",
+      "id": "hail",
+      "name": "Hail",
+      "description": "Optional HAIL integration plugin; runtime and hardware operation are unverified.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.hail",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "minHostVersionCode": 1,
+      "maxHostVersionCode": null,
+      "assetPattern": "^WearTAK-Plugin-Hail-(?!.*-dev(?:[-.]|$))[0-9].*\\.apk$"
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-tak-gpt",
+      "id": "tak-gpt",
+      "name": "TAK-GPT",
+      "description": "WearTAK plugin for TAK GPT discovery and chat.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.takgpt",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "minHostVersionCode": 1,
+      "maxHostVersionCode": null,
+      "assetPattern": "^WearTAK-Plugin-TAK-GPT-(?!.*-dev(?:[-.]|$))[0-9].*\\.apk$"
+    },
+    {
+      "owner": "aegorsuch",
+      "repo": "weartak-plugin-uas-tool",
+      "id": "uas-tool",
+      "name": "UAS Tool",
+      "description": "Prototype; flight controls and ATAK bridge are not implemented. Hardware operation is unverified.",
+      "publisher": "aegorsuch",
+      "publisherType": "community",
+      "hostUpdate": false,
+      "packageName": "com.weartak.plugin.uastool",
+      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
+      "minHostVersionCode": 1,
+      "maxHostVersionCode": null,
+      "assetPattern": "^WearTAK-Plugin-UASTool-(?!.*-dev(?:[-.]|$))[0-9].*\\.apk$"
+    },
+    {
+      "owner": "aegorsuch",
       "repo": "weartak-wearos",
       "id": "weartak",
       "name": "WearTAK-WearOS",
@@ -198,21 +243,6 @@
     },
     {
       "owner": "aegorsuch",
-      "repo": "weartak-plugin-somewear",
-      "id": "somewear",
-      "name": "Somewear",
-      "description": "WearTAK Somewear integration plugin.",
-      "publisher": "aegorsuch",
-      "publisherType": "community",
-      "hostUpdate": false,
-      "packageName": "com.weartak.plugin.somewearlabs",
-      "expectedSignerSha256": "1579b600cd84e619e76a91c2db6b031938c999bc2aad926b9a51ec2b166d348d",
-      "minHostVersionCode": 1,
-      "maxHostVersionCode": null,
-      "assetPattern": "^WearTAK-Plugin-Somewear-.*\\.apk$"
-    },
-    {
-      "owner": "aegorsuch",
       "repo": "weartak-plugin-lattice",
       "id": "lattice",
       "name": "Lattice",
@@ -258,6 +288,6 @@
     }
   ],
   "pendingRepositories": [
-    "aegorsuch/weartak-plugin-hail"
+    "aegorsuch/weartak-plugin-somewear"
   ]
 }

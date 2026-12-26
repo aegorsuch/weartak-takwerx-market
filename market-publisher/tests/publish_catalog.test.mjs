@@ -456,7 +456,8 @@ test("the full default WearOS catalog excludes Tracker and preserves approved pl
       const approved = config.repositories.find((entry) => entry.repo === repository);
       assert.ok(approved);
       if (request.hostname === "api.github.com") {
-        const name = approved.hostUpdate ? "WearTAK-1.apk" : `WearTAK-Plugin-${approved.name.replaceAll(" ", "-")}-1.apk`;
+        const pluginName = approved.id === "uas-tool" ? "UASTool" : approved.name.replaceAll(" ", "-");
+        const name = approved.hostUpdate ? "WearTAK-1.apk" : `WearTAK-Plugin-${pluginName}-1.apk`;
         return new Response(JSON.stringify({
           draft: false,
           prerelease: false,
@@ -488,6 +489,31 @@ test("the full default WearOS catalog excludes Tracker and preserves approved pl
     assert.equal(entry.publisher, approved.publisher);
     assert.equal(entry.packageName, approved.packageName);
   }
+});
+
+test("new Release approvals ignore Dev-labeled APKs", async () => {
+  const config = JSON.parse(await readFile(new URL("../approved-repositories.json", import.meta.url), "utf8"));
+  for (const [id, label] of [["hail", "Hail"], ["tak-gpt", "TAK-GPT"], ["uas-tool", "UASTool"]]) {
+    const approved = config.repositories.find((entry) => entry.id === id);
+    const name = `WearTAK-Plugin-${label}-5.9.0-p1.apk`;
+    const devName = `WearTAK-Plugin-${label}-5.9.0-dev-p2.apk`;
+    const url = (file) => `https://github.com/aegorsuch/${approved.repo}/releases/download/v1/${file}`;
+    const assets = [name, devName].map((file) => ({ name: file, size: 3, browser_download_url: url(file) }));
+    const catalog = await buildCatalog({ schemaVersion: 1, repositories: [approved] }, {
+      fetchImpl: fetchForRelease(assets, { assetBytes: new Map([[name, Buffer.from("apk")]]) }),
+      inspect: async () => ({
+        packageName: approved.packageName, versionName: "5.9.0", versionCode: 1,
+        signerSha256: approved.expectedSignerSha256,
+      }),
+    });
+    assert.equal(catalog.plugins[0].apkUrl, url(name));
+  }
+});
+
+test("keeps Somewear pending until its Release channel has a non-Dev APK", async () => {
+  const config = JSON.parse(await readFile(new URL("../approved-repositories.json", import.meta.url), "utf8"));
+  assert.equal(config.repositories.some((entry) => entry.repo === "weartak-plugin-somewear"), false);
+  assert.ok(config.pendingRepositories.includes("aegorsuch/weartak-plugin-somewear"));
 });
 
 test("publishes the approved Ditto scaffold for WearOS", async () => {
@@ -634,7 +660,7 @@ test("rejects cross-target approvals and host impersonation before making reques
 
   for (const [target, config, foreignHost] of [
     ["wearos", wearosConfig, trackerConfig.repositories[0]],
-    ["tracker", trackerConfig, wearosConfig.repositories[0]],
+    ["tracker", trackerConfig, wearosConfig.repositories.find((entry) => entry.hostUpdate)],
   ]) {
     await assert.rejects(buildCatalog({
       ...config,

@@ -18,6 +18,18 @@ permissions:
   contents: read
 
 jobs:
+  inventory:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          persist-credentials: false
+      - name: Report unapproved and missing plugin releases
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node market-publisher/audit_catalog_sources.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+
   test:
     runs-on: ubuntu-latest
     steps:
